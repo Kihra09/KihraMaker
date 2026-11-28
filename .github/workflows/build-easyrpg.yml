@@ -4,7 +4,7 @@ name: Build EasyRPG engine (RPG Maker 2000/2003)
 # that KihraMaker starts for RPG Maker 2000/2003 games. Takes 40-70 minutes.
 # Run it once from the Actions tab, download the artifact "easyrpg-engine", install the APK.
 # Also starts by itself whenever this file is pushed (build id below), so no button is needed.
-# Build id: 23
+# Build id: 24
 on:
   workflow_dispatch:
   push:
@@ -33,8 +33,8 @@ jobs:
           set -e
           mkdir -p $HOME/ep && cd $HOME/ep
           git clone --depth 1 https://github.com/EasyRPG/buildscripts.git bs
-          git clone --depth 1 --branch 0.8.1.1 https://github.com/EasyRPG/Player.git bs/android/Player || \
-            git clone --depth 1 https://github.com/EasyRPG/Player.git bs/android/Player
+          # The libraries from buildscripts are SDL3, so the Player must be the current (SDL3) version, not tag 0.8.1.1.
+          git clone --depth 1 https://github.com/EasyRPG/Player.git bs/android/Player
       - name: Build libraries (arm64 only)
         run: |
           set -e
