@@ -37,15 +37,32 @@
   // ---- Buffer (just enough) ----
   function b64ToBytes(s) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
   function bytesToB64(u) { var s = '', n = 8192; for (var i = 0; i < u.length; i += n) s += String.fromCharCode.apply(null, u.subarray(i, i + n)); return btoa(s); }
-  function Buf(u) { u.toString = function (enc) {
-      if (enc === 'base64') return bytesToB64(u);
-      return new TextDecoder('utf-8').decode(u);
+  function latin1(u) { var s = '', n = 8192; for (var i = 0; i < u.length; i += n) s += String.fromCharCode.apply(null, u.subarray(i, i + n)); return s; }
+  function fromLatin1(s) { var u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; }
+  function Buf(u) { u.toString = function (enc, a, b) {
+      var v = (a !== undefined || b !== undefined) ? u.subarray(a || 0, b === undefined ? u.length : b) : u;
+      if (enc === 'base64') return bytesToB64(v);
+      if (enc === 'latin1' || enc === 'binary' || enc === 'ascii') return latin1(v);
+      if (enc === 'hex') { var h = ''; for (var i = 0; i < v.length; i++) h += (v[i] < 16 ? '0' : '') + v[i].toString(16); return h; }
+      return new TextDecoder('utf-8').decode(v);
     };
+    u.readUInt8 = function (o) { return u[o || 0]; };
+    u.writeUInt8 = function (v, o) { u[o || 0] = v; return (o || 0) + 1; };
+    u.readUInt16LE = function (o) { o = o || 0; return u[o] | (u[o + 1] << 8); };
+    u.readUInt32LE = function (o) { o = o || 0; return (u[o] | (u[o + 1] << 8) | (u[o + 2] << 16) | (u[o + 3] << 24)) >>> 0; };
+    u.readUInt32BE = function (o) { o = o || 0; return ((u[o] << 24) | (u[o + 1] << 16) | (u[o + 2] << 8) | u[o + 3]) >>> 0; };
+    u.equals = function (b) { if (b.length !== u.length) return false; for (var i = 0; i < u.length; i++) if (u[i] !== b[i]) return false; return true; };
+    u.copy = function (t, ts, ss, se) { t.set(u.subarray(ss || 0, se === undefined ? u.length : se), ts || 0); };
     u.slice = function (a, b) { return Buf(Uint8Array.prototype.slice.call(u, a, b)); };
     return u; }
   var Buffer = {
     from: function (d, enc) {
-      if (typeof d === 'string') return Buf(enc === 'base64' ? b64ToBytes(d) : new TextEncoder().encode(d));
+      if (typeof d === 'string') {
+        if (enc === 'base64') return Buf(b64ToBytes(d));
+        if (enc === 'latin1' || enc === 'binary' || enc === 'ascii') return Buf(fromLatin1(d));
+        if (enc === 'hex') { var hb = new Uint8Array(d.length >> 1); for (var hi = 0; hi < hb.length; hi++) hb[hi] = parseInt(d.substr(hi * 2, 2), 16); return Buf(hb); }
+        return Buf(new TextEncoder().encode(d));
+      }
       if (d instanceof ArrayBuffer) return Buf(new Uint8Array(d));
       return Buf(new Uint8Array(d));
     },
@@ -62,11 +79,14 @@
       p = abs(p);
       if (!K.exists(p)) throw enoent(p);
       var enc = typeof o === 'string' ? o : (o && o.encoding);
-      if (enc) return K.readText(p);
-      return Buffer.from(K.readBase64(p), 'base64');
+      if (!enc) return Buffer.from(K.readBase64(p), 'base64');
+      if (enc === 'utf8' || enc === 'utf-8') return K.readText(p);
+      return Buffer.from(K.readBase64(p), 'base64').toString(enc);
     },
-    writeFileSync: function (p, d) {
+    writeFileSync: function (p, d, o) {
       p = abs(p);
+      var enc = typeof o === 'string' ? o : (o && o.encoding);
+      if (typeof d === 'string' && enc && enc !== 'utf8' && enc !== 'utf-8') d = Buffer.from(d, enc);
       if (typeof d === 'string') K.writeText(p, d); else K.writeBase64(p, bytesToB64(d instanceof ArrayBuffer ? new Uint8Array(d) : d));
     },
     appendFileSync: function (p, d) { fs.writeFileSync(p, (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '') + d); },

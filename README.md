@@ -91,3 +91,4 @@ scripts/build-engine.sh raises Graphics.frame_rate's cap from 120 to 960 so 4x-1
 - Update 16: game assistant rebuilt to the spec PDFs (Play Games streak card states/tokens, profile pills under the card, status incl. Dropped, tags with filters, per-game 14-day/12-week charts, 560dp column cap). File index turns on automatically when top-level folders differ in case.
 - Update 17: share stats as a picture, daily-goal notification, FileProvider.
 - Update 18: MV/MZ games write their own log (missing files, errors, loading state) into the game log.
+- Update 19: MV/MZ files with "%" in the name load (no double decoding); NW.js layer handles latin1/binary/hex encodings and more Buffer methods; log shows the last scripts served before an error plus column and stack.

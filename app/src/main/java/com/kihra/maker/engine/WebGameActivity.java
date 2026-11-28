@@ -140,7 +140,9 @@ public class WebGameActivity extends Activity {
                 String line = m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")";
                 if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
                     Log.e(TAG, "console: " + line);
-                    SessionLog.webLine(getApplicationContext(), "ERROR " + line);
+                    String recent;
+                    synchronized (recentScripts) { recent = String.join(", ", recentScripts); }
+                    SessionLog.webLine(getApplicationContext(), "ERROR " + line + "  | last scripts served: " + recent);
                     problems.add(line);
                     while (problems.size() > 8) problems.poll();
                 }
@@ -156,7 +158,7 @@ public class WebGameActivity extends Activity {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 view.evaluateJavascript(
-                        "window.addEventListener('error',function(e){console.error('JS error: '+e.message+' @'+(e.filename||'')+':'+(e.lineno||0))});"
+                        "window.addEventListener('error',function(e){console.error('JS error: '+e.message+' @'+(e.filename||'')+':'+(e.lineno||0)+':'+(e.colno||0)+' '+(e.error&&e.error.stack?String(e.error.stack).split('\\n').slice(0,4).join(' / '):''))});"
                                 + "window.addEventListener('unhandledrejection',function(e){console.error('Promise error: '+(e.reason&&e.reason.message||e.reason))});",
                         null);
             }
@@ -208,6 +210,28 @@ public class WebGameActivity extends Activity {
         for (String[] e : m) MIME.put(e[0], e[1]);
     }
 
+    private static String tolerantDecode(String s) {
+        StringBuilder out = new StringBuilder();
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '%' && i + 2 < s.length() + 0 && Character.digit(s.charAt(i + 1), 16) >= 0 && Character.digit(s.charAt(i + 2), 16) >= 0) {
+                bytes.write(Character.digit(s.charAt(i + 1), 16) * 16 + Character.digit(s.charAt(i + 2), 16));
+                i += 2;
+            } else {
+                if (bytes.size() > 0) {
+                    out.append(new String(bytes.toByteArray(), java.nio.charset.StandardCharsets.UTF_8));
+                    bytes.reset();
+                }
+                out.append(c);
+            }
+        }
+        if (bytes.size() > 0) out.append(new String(bytes.toByteArray(), java.nio.charset.StandardCharsets.UTF_8));
+        return out.toString();
+    }
+
+    private final ArrayDeque<String> recentScripts = new ArrayDeque<>();
+
     private WebResourceResponse serve(WebResourceRequest req) {
         Map<String, String> cors = new HashMap<>();
         cors.put("Access-Control-Allow-Origin", "*");
@@ -233,7 +257,13 @@ public class WebGameActivity extends Activity {
                             new ByteArrayInputStream(html.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
                 }
             }
-            File f = new File(webRoot, android.net.Uri.decode(p)).getCanonicalFile();
+            // getPath() is already decoded once; a leftover "%" (files like %botanist4.rpgmvp) must stay literal.
+            File f = new File(webRoot, p).getCanonicalFile();
+            if (!f.isFile()) {
+                String enc = req.getUrl().getEncodedPath();
+                File g = new File(webRoot, tolerantDecode(enc == null ? p : enc)).getCanonicalFile();
+                if (g.isFile()) f = g;
+            }
             if (!f.getPath().startsWith(webRoot.getCanonicalPath()) || !f.isFile()) {
                 if (missing++ < 60) SessionLog.webLine(getApplicationContext(), "MISSING " + p);
                 return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", cors, new ByteArrayInputStream(new byte[0]));
@@ -244,6 +274,12 @@ public class WebGameActivity extends Activity {
             String mime = MIME.containsKey(ext) ? MIME.get(ext) : "application/octet-stream";
             boolean text = mime.startsWith("text/") || mime.equals("application/javascript") || mime.equals("application/json");
             served++;
+            if (ext.equals("js")) {
+                synchronized (recentScripts) {
+                    recentScripts.add(p);
+                    while (recentScripts.size() > 6) recentScripts.poll();
+                }
+            }
             long len = f.length();
             String range = req.getRequestHeaders() == null ? null : req.getRequestHeaders().get("Range");
             cors.put("Accept-Ranges", "bytes");
