@@ -83,20 +83,45 @@ object SessionLog {
         running(context).delete()
         val game = games.firstOrNull { it.id == id }
         val boot = game?.takeIf { !it.rgss.isWeb }?.let { runCatching { File(it.path, "kihra_boot.txt").readText() }.getOrNull() }
-        val stuck = crashed && game != null && !game.rgss.isWeb && boot?.contains("first frame") != true
+        val stuck = crashed && game != null && !game.rgss.isWeb && game.rgss != Rgss.EASYRPG && boot?.contains("first frame") != true
         val note = when {
             stuck -> "stuck while loading (never drew a frame)"
             crashed -> "closed unexpectedly (crash or force close)"
             else -> "closed normally"
         }
         val web = if (game?.rgss?.isWeb == true) runCatching { webLogFile(context).readText() }.getOrNull() else null
-        val log = capture(context, title, note, boot, web)
+        val log = capture(context, title, note, boot, web, game?.let { profile(it) })
         if (game != null) SaveBackup.backup(context, game)
         return Ended(game, title, crashed, log, stuck)
     }
 
+    /** A short description of the game's files: what to look at first when it doesn't work. */
+    fun profile(game: Game): String = runCatching {
+        val dir = File(game.path)
+        val sb = StringBuilder()
+        sb.appendLine("  engine: ${game.rgss.label}, rtp: ${game.rtp.ifBlank { "none" }}, from zip: ${game.fromZip}")
+        val top = dir.list()?.sorted().orEmpty()
+        sb.appendLine("  top-level (${top.size}): " + top.take(40).joinToString(", "))
+        if (game.rgss.isWeb) {
+            val www = File(dir, "www").takeIf { File(it, "index.html").isFile } ?: dir
+            val plugins = File(www, "js/plugins").list { _, n -> n.endsWith(".js", true) }?.size ?: 0
+            val enc = File(www, "img").walkTopDown().maxDepth(2).count { it.extension.equals("rpgmvp", true) || it.extension.equals("png_", true) }
+            sb.appendLine("  web root: ${www.name}, plugins: $plugins, encrypted images: $enc")
+            sb.appendLine("  nw override: " + runCatching { File(dir, "kihra_nw.txt").readText().trim() }.getOrDefault("auto") +
+                ", own patches: ${File(dir, "kihra_patches.json").isFile}")
+        } else if (game.rgss != Rgss.EASYRPG) {
+            val ini = runCatching { File(dir, "Game.ini").readLines().filter { it.isNotBlank() }.take(12) }.getOrDefault(emptyList())
+            sb.appendLine("  Game.ini: " + ini.joinToString(" | "))
+            val dlls = dir.listFiles { f -> f.name.endsWith(".dll", true) }?.map { it.name }.orEmpty()
+            if (dlls.isNotEmpty()) sb.appendLine("  dlls: " + dlls.joinToString(", "))
+            val data = File(dir, "Data").list()?.size ?: 0
+            sb.appendLine("  Data entries: $data, scripts archive: " + (File(dir, "Data").list()?.filter { it.startsWith("Scripts") }?.joinToString().orEmpty()))
+        }
+        sb.toString().trimEnd()
+    }.getOrDefault("(unavailable)")
+
     /** Saves the app's recent system log (only this app's lines are visible to it). */
-    fun capture(context: Context, title: String, note: String, bootMarks: String? = null, webLog: String? = null): File? = runCatching {
+    fun capture(context: Context, title: String, note: String, bootMarks: String? = null, webLog: String? = null, profile: String? = null): File? = runCatching {
         val proc = ProcessBuilder("logcat", "-d", "-v", "threadtime", "-t", "12000")
             .redirectErrorStream(true).start()
         // Drop per-frame FPS prints and vendor noise so the engine's start-up lines are not pushed out.
@@ -112,6 +137,10 @@ object SessionLog {
             appendLine("Result: $note")
             appendLine("Time: ${Date()}")
             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            if (profile != null) {
+                appendLine("Game profile:")
+                appendLine(profile)
+            }
             if (bootMarks != null) {
                 appendLine("Boot marks:")
                 appendLine(if (bootMarks.isBlank()) "(none: the engine never reached the game script)" else bootMarks)

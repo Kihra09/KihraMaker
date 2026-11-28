@@ -15,7 +15,7 @@ enum class Rgss(val label: String) {
     val isWeb: Boolean get() = this == MV || this == MZ
 
     /** The engine handles all three, but VX Ace is the one we test and tune for. */
-    val supported: Boolean get() = this != UNKNOWN && this != EASYRPG
+    val supported: Boolean get() = this != UNKNOWN
 }
 
 enum class ScaleMode(val label: String) {

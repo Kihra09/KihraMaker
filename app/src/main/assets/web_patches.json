@@ -1,0 +1,15 @@
+[
+  {
+    "id": "decrypter-header-tolerant",
+    "note": "A file that is not really encrypted (or has a different header) is returned as it is instead of throwing 'Header is wrong'.",
+    "files": ["rpg_core.js", "rmmz_core.js"],
+    "find": "throw new Error(\"Header is wrong\");",
+    "replace": "return arrayBuffer;"
+  },
+  {
+    "id": "decrypter-header-tolerant-single-quote",
+    "files": ["rpg_core.js", "rmmz_core.js"],
+    "find": "throw new Error('Header is wrong');",
+    "replace": "return arrayBuffer;"
+  }
+]

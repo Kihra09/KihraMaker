@@ -72,6 +72,7 @@ public class WebGameActivity extends Activity {
     private boolean fast = false;
     private int missing = 0;
     private volatile int served = 0;
+    private WebPatches patches;
     private boolean nwOn = false;
     private File project;
     private android.widget.TextView loadInfo;
@@ -95,6 +96,7 @@ public class WebGameActivity extends Activity {
         project = new File(path == null ? "" : path);
         File www = new File(project, "www");
         webRoot = new File(www, "index.html").isFile() ? www : project;
+        patches = new WebPatches(this, project);
         host = "g" + Shots.INSTANCE.key(gameId) + ".kihra.local";
         nwOn = decideNw();
         SessionLog.webLine(getApplicationContext(), "start: root=" + webRoot + " nwLayer=" + nwOn);
@@ -278,6 +280,13 @@ public class WebGameActivity extends Activity {
                 synchronized (recentScripts) {
                     recentScripts.add(p);
                     while (recentScripts.size() > 6) recentScripts.poll();
+                }
+            }
+            if (ext.equals("js") && patches != null && patches.any()) {
+                byte[] patched = patches.apply(f);
+                if (patched != null) {
+                    cors.put("Content-Length", String.valueOf(patched.length));
+                    return new WebResourceResponse(mime, "utf-8", 200, "OK", cors, new ByteArrayInputStream(patched));
                 }
             }
             long len = f.length();

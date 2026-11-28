@@ -45,6 +45,7 @@ object EngineLauncher {
     ): String? {
         runCatching { File(game.path, "kihra_boot.txt").delete() }
         if (game.rgss.isWeb) return launchWeb(context, game, wallpaperPath, sharedLayout)
+        if (game.rgss == Rgss.EASYRPG) return launchEasyRpg(context, game)
         val dir = File(game.path)
         val rtps = mutableListOf<String>()
 
@@ -129,6 +130,39 @@ object EngineLauncher {
             file.writeText(json.toString(2))
         }.exceptionOrNull()
             ?.let { "Can't write the game's settings file (is the folder read-only?)." }
+    }
+
+    const val EASYRPG_PACKAGE = "kihra.easyrpg"
+    private const val EASYRPG_ACTIVITY = "org.easyrpg.player.player.EasyRpgPlayerActivity"
+
+    fun easyRpgInstalled(context: Context): Boolean = runCatching {
+        context.packageManager.getPackageInfo(EASYRPG_PACKAGE, 0); true
+    }.getOrDefault(false)
+
+    /** RPG Maker 2000/2003 games run in the companion EasyRPG engine app. */
+    private fun launchEasyRpg(context: Context, game: Game): String? {
+        if (game.fromZip) return "2000/2003 games must be extracted first (zip play isn't supported for them)."
+        val dir = File(game.path)
+        if (!dir.isDirectory) return "The game folder is missing: ${game.path}"
+        if (!easyRpgInstalled(context)) {
+            return "The 2000/2003 engine app isn't installed. Build it with the 'Build EasyRPG engine' action on GitHub " +
+                "(see the README), install the APK, then try again."
+        }
+        val save = File(dir, "kihra_saves").apply { mkdirs() }
+        val log = File(dir, "kihra_easyrpg_log.txt")
+        val args = arrayOf("--project-path", dir.absolutePath, "--save-path", save.absolutePath)
+        return runCatching {
+            context.startActivity(
+                Intent().setClassName(EASYRPG_PACKAGE, EASYRPG_ACTIVITY)
+                    .putExtra("project_path", dir.absolutePath)
+                    .putExtra("save_path", save.absolutePath)
+                    .putExtra("log_file", log.absolutePath)
+                    .putExtra("standalone_mode", true)
+                    .putExtra("command_line", args)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            null
+        }.getOrElse { "Couldn't start the 2000/2003 engine: ${it.message}" }
     }
 
     private fun launchWeb(context: Context, game: Game, wallpaperPath: String, sharedLayout: Boolean): String? {

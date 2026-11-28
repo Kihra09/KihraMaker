@@ -1,0 +1,85 @@
+name: Build EasyRPG engine (RPG Maker 2000/2003)
+
+# Manual only. Builds a companion engine app ("KihraMaker 2000/2003 Engine", package kihra.easyrpg)
+# that KihraMaker starts for RPG Maker 2000/2003 games. Takes 40-70 minutes.
+# Run it once from the Actions tab, download the artifact "easyrpg-engine", install the APK.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq git curl unzip wget autoconf automake libtool pkg-config python3 \
+            cmake ninja-build meson gettext texinfo patch xz-utils zip >/dev/null
+      - name: Get sources
+        run: |
+          set -e
+          mkdir -p $HOME/ep && cd $HOME/ep
+          git clone --depth 1 https://github.com/EasyRPG/buildscripts.git bs
+          git clone --depth 1 --branch 0.8.1.1 https://github.com/EasyRPG/Player.git bs/android/Player || \
+            git clone --depth 1 https://github.com/EasyRPG/Player.git bs/android/Player
+      - name: Build libraries (arm64 only)
+        run: |
+          set -e
+          cd $HOME/ep/bs/android
+          # Only arm64-v8a: drop the other three toolchain builds.
+          sed -i -E '/^build "(ARMeabi-v7a|x86|x86_64)"/d' 2_build_toolchain.sh
+          export BUILD_LIBLCF=1
+          ./1_download_library.sh 2>&1 | tail -n 40
+          ./2_build_toolchain.sh 2>&1 | tail -n 80
+          ./3_cleanup.sh || true
+      - name: Patch Player into a companion app
+        run: |
+          set -e
+          cd $HOME/ep/bs/android/Player/builds/android
+          # 1. Own application id, so it installs next to the official EasyRPG app.
+          sed -i 's/applicationId "org.easyrpg.player"/applicationId "kihra.easyrpg"/' app/build.gradle
+          # 2. Asset pack -> plain assets (an APK build has no asset packs).
+          sed -i '/assetPacks = \[":assets"\]/d' app/build.gradle
+          sed -i "/include ':assets'/d" settings.gradle
+          # 3. The player screen must be startable by KihraMaker; allow reading game folders.
+          python3 - <<'PY'
+          import re
+          p='app/src/main/AndroidManifest.xml'
+          s=open(p,encoding='utf8').read()
+          s=re.sub(r'(<activity\s+android:name="\.player\.EasyRpgPlayerActivity")',
+                   r'\1\n            android:exported="true"', s, count=1)
+          if 'MANAGE_EXTERNAL_STORAGE' not in s:
+              s=s.replace('<application','<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>\n    <application',1)
+          open(p,'w',encoding='utf8').write(s)
+          PY
+          grep -n 'exported\|MANAGE_EXTERNAL' app/src/main/AndroidManifest.xml
+          echo "ABI_FILTERS_DEBUG=arm64-v8a" >> gradle.properties
+          sed -i 's/^ABI_FILTERS_RELEASE=.*/ABI_FILTERS_RELEASE=arm64-v8a/' gradle.properties
+      - name: Build APK
+        run: |
+          set -e
+          cd $HOME/ep/bs/android/Player/builds/android
+          chmod +x gradlew
+          ./gradlew --no-daemon -PtoolchainDirs="$HOME/ep/bs/android" assembleDebug 2>&1 | tee $HOME/easyrpg-gradle.log | tail -n 60
+          mkdir -p $HOME/out
+          cp app/build/outputs/apk/debug/*.apk $HOME/out/KihraMaker-2000-2003-Engine.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: easyrpg-engine
+          path: ~/out/KihraMaker-2000-2003-Engine.apk
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: easyrpg-build-log
+          path: ~/easyrpg-gradle.log
+          if-no-files-found: ignore

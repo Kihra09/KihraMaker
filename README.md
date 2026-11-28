@@ -92,3 +92,14 @@ scripts/build-engine.sh raises Graphics.frame_rate's cap from 120 to 960 so 4x-1
 - Update 17: share stats as a picture, daily-goal notification, FileProvider.
 - Update 18: MV/MZ games write their own log (missing files, errors, loading state) into the game log.
 - Update 19: MV/MZ files with "%" in the name load (no double decoding); NW.js layer handles latin1/binary/hex encodings and more Buffer methods; log shows the last scripts served before an error plus column and stack.
+
+## Update 20
+
+- **RPG Maker 2000/2003** now starts through a companion engine app (EasyRPG, package `kihra.easyrpg`).
+  Build it once: GitHub -> Actions -> "Build EasyRPG engine (RPG Maker 2000/2003)" -> Run workflow (40-70 min).
+  Download the artifact `easyrpg-engine`, install `KihraMaker-2000-2003-Engine.apk`, allow "all files access" for it.
+  Saves go to `kihra_saves/` inside the game folder; the engine's log is `kihra_easyrpg_log.txt`.
+- **MV/MZ patch layer**: `assets/web_patches.json` (built in) and an optional `kihra_patches.json` inside a game folder
+  rewrite text in the game's JS while it is served (files on disk stay untouched). Entry:
+  `{"id":"x","files":["rpg_core.js"],"find":"old","replace":"new"}`. Built in: "Header is wrong" no longer stops loading.
+- Game logs now start with a **Game profile** (engine, RTP, plugin count, Game.ini, DLLs, top-level files).

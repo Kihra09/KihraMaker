@@ -11,8 +11,9 @@ object Compat {
         when (game.rgss) {
             Rgss.UNKNOWN -> out += Note("This doesn't look like a supported RPG Maker game, so it can't be started.", true)
             Rgss.EASYRPG -> out += Note(
-                "This is an RPG Maker 2000/2003 game. Those need a different engine (EasyRPG) that isn't in the app yet.",
-                true,
+                "This is an RPG Maker 2000/2003 game. It runs in the separate 2000/2003 engine app (kihra.easyrpg); " +
+                    "if it isn't installed the game can't start.",
+                false,
             )
             else -> {}
         }
