@@ -3,8 +3,13 @@ name: Build EasyRPG engine (RPG Maker 2000/2003)
 # Manual only. Builds a companion engine app ("KihraMaker 2000/2003 Engine", package kihra.easyrpg)
 # that KihraMaker starts for RPG Maker 2000/2003 games. Takes 40-70 minutes.
 # Run it once from the Actions tab, download the artifact "easyrpg-engine", install the APK.
+# Also starts by itself whenever this file is pushed (build id below), so no button is needed.
+# Build id: 23
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-easyrpg.yml'
 
 permissions:
   contents: read
