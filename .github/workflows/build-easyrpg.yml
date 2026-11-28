@@ -61,6 +61,31 @@ jobs:
           open(p,'w',encoding='utf8').write(s)
           PY
           grep -n 'exported\|MANAGE_EXTERNAL' app/src/main/AndroidManifest.xml
+          # 4. Play time: write "start<TAB>end" (ms) to <game>/kihra_play.txt whenever the player pauses.
+          python3 - <<'PY'
+          p='app/src/main/java/org/easyrpg/player/player/EasyRpgPlayerActivity.java'
+          s=open(p,encoding='utf8').read()
+          add = """
+              private long kihraStart = 0;
+              @Override protected void onResume() { super.onResume(); kihraStart = System.currentTimeMillis(); }
+              @Override protected void onPause() {
+                  super.onPause();
+                  try {
+                      String pp = getIntent().getStringExtra("project_path");
+                      if (pp != null && kihraStart > 0) {
+                          java.io.FileWriter w = new java.io.FileWriter(new File(pp, "kihra_play.txt"), true);
+                          w.write(kihraStart + "\\t" + System.currentTimeMillis() + "\\n");
+                          w.close();
+                      }
+                  } catch (Exception e) { }
+                  kihraStart = 0;
+              }
+          """
+          i=s.rstrip().rfind('}')
+          s=s[:i]+add+"}\n"
+          open(p,'w',encoding='utf8').write(s)
+          PY
+          tail -n 20 app/src/main/java/org/easyrpg/player/player/EasyRpgPlayerActivity.java
           echo "ABI_FILTERS_DEBUG=arm64-v8a" >> gradle.properties
           sed -i 's/^ABI_FILTERS_RELEASE=.*/ABI_FILTERS_RELEASE=arm64-v8a/' gradle.properties
       - name: Build APK

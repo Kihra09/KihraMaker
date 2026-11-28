@@ -150,7 +150,10 @@ object EngineLauncher {
         }
         val save = File(dir, "kihra_saves").apply { mkdirs() }
         val log = File(dir, "kihra_easyrpg_log.txt")
-        val args = arrayOf("--project-path", dir.absolutePath, "--save-path", save.absolutePath)
+        val args = mutableListOf("--project-path", dir.absolutePath, "--save-path", save.absolutePath)
+        if (game.settings.showFps) args += "--show-fps"
+        if (game.settings.fpsCap > 0) args += listOf("--no-vsync", "--fps-limit", game.settings.fpsCap.toString())
+        if (game.settings.gameFont.isNotBlank()) { /* the engine uses its own fonts */ }
         return runCatching {
             context.startActivity(
                 Intent().setClassName(EASYRPG_PACKAGE, EASYRPG_ACTIVITY)
@@ -158,7 +161,7 @@ object EngineLauncher {
                     .putExtra("save_path", save.absolutePath)
                     .putExtra("log_file", log.absolutePath)
                     .putExtra("standalone_mode", true)
-                    .putExtra("command_line", args)
+                    .putExtra("command_line", args.toTypedArray())
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
             null

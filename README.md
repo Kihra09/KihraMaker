@@ -103,3 +103,4 @@ scripts/build-engine.sh raises Graphics.frame_rate's cap from 120 to 960 so 4x-1
   rewrite text in the game's JS while it is served (files on disk stay untouched). Entry:
   `{"id":"x","files":["rpg_core.js"],"find":"old","replace":"new"}`. Built in: "Header is wrong" no longer stops loading.
 - Game logs now start with a **Game profile** (engine, RTP, plugin count, Game.ini, DLLs, top-level files).
+- 2000/2003: play time is recorded (the engine app writes `kihra_play.txt`, imported on return) and the show-FPS / FPS-cap settings are passed to the engine. Rebuild the engine app to get this.

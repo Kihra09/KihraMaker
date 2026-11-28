@@ -123,6 +123,19 @@ fun AppRoot(store: GameStore) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(reload) {
+        withContext(Dispatchers.IO) {
+            // 2000/2003 games run in the engine app, which writes its play sessions next to the game.
+            games.filter { it.rgss == com.kihra.maker.data.Rgss.EASYRPG }.forEach { g ->
+                val f = File(g.path, "kihra_play.txt")
+                if (f.isFile) runCatching {
+                    f.readLines().forEach { l ->
+                        val t = l.split('\t')
+                        if (t.size == 2) PlayLog.append(context, g.id, t[0].toLong(), t[1].toLong())
+                    }
+                    f.delete()
+                }
+            }
+        }
         val (seg, sh) = withContext(Dispatchers.IO) { PlayLog.read(context) to Shots.list(context) }
         segments = seg
         shots = sh
