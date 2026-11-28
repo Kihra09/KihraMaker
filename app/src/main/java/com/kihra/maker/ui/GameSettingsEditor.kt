@@ -296,8 +296,8 @@ fun GameSetupDialog(
                     maxLines = 1,
                 )
                 Text(
-                    if (sharedNote) "Shared settings are on: display, controls and advanced options are the same for every game (change this in Settings). Font, fixes, gestures and controller mapping stay per game. Long-press a game to open this screen again."
-                    else "These settings are saved for this game only. Open this screen again any time by long-pressing the game in the library.",
+                    if (sharedNote) "Shared settings are on: display, controls and advanced options are the same for every game (change this in Settings). Font, fixes, gestures and controller mapping stay per game. Long-press a game, then open its settings, to see this again."
+                    else "These settings are saved for this game only. Long-press the game in the library and open its settings to see this again.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -314,17 +314,17 @@ fun GameSetupDialog(
 
 /** Defaults for new games, opened from the main settings. */
 @Composable
-fun DefaultsDialog(s: GameSettings, onChange: (GameSettings) -> Unit, onDone: () -> Unit) {
+fun DefaultsDialog(s: GameSettings, onChange: (GameSettings) -> Unit, onDone: () -> Unit, title: String = "Default game settings") {
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize()) {
                 Text(
-                    "Default game settings",
+                    title,
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
                 )
                 Text(
-                    "Used for games you add from now on. Existing games keep their own settings. Font and custom fixes are set per game.",
+                    "Used for $title games you add from now on, and for all of them when sharing is on. Existing games keep their own settings otherwise. Font and custom fixes are set per game.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),

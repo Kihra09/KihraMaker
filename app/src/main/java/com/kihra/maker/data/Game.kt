@@ -14,9 +14,27 @@ enum class Rgss(val label: String) {
 
     val isWeb: Boolean get() = this == MV || this == MZ
 
+    /** Settings group: every game of a family shares one settings profile (MV and MZ are one family). */
+    val family: String get() = when (this) {
+        XP, UNKNOWN -> "XP"
+        VX -> "VX"
+        VX_ACE -> "VXACE"
+        MV, MZ -> "WEB"
+        EASYRPG -> "OLD"
+    }
+
     /** The engine handles all three, but VX Ace is the one we test and tune for. */
     val supported: Boolean get() = this != UNKNOWN
 }
+
+/** Display names of the settings families, in the order they are listed. */
+val ENGINE_FAMILIES: List<Pair<String, String>> = listOf(
+    "XP" to "RPG Maker XP",
+    "VX" to "RPG Maker VX",
+    "VXACE" to "RPG Maker VX Ace",
+    "WEB" to "RPG Maker MV / MZ",
+    "OLD" to "RPG Maker 2000 / 2003",
+)
 
 enum class ScaleMode(val label: String) {
     FIT("Fit"),

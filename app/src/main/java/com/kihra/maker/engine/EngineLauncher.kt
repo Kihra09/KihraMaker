@@ -84,7 +84,7 @@ object EngineLauncher {
                 .putExtra(EXTRA_GESTURES, game.settings.gestures)
                 .putExtra(EXTRA_FF_SPEED, game.settings.ffSpeed.toFloat())
                 .putExtra(EXTRA_RENDER_SCALE, game.settings.renderScale)
-                .putExtra(EXTRA_LAYOUT, if (sharedLayout) "shared" else Shots.key(game.id))
+                .putExtra(EXTRA_LAYOUT, if (sharedLayout) "shared_" + game.rgss.family else Shots.key(game.id))
                 // Native game screen size: XP is 640x480, VX and VX Ace are 544x416.
                 .putExtra(EXTRA_ASPECT, if (game.rgss == Rgss.XP) 640f / 480f else 544f / 416f)
                 .putExtra(EXTRA_FILL, game.settings.scaleMode == ScaleMode.STRETCH)
@@ -185,7 +185,7 @@ object EngineLauncher {
             .putExtra(EXTRA_FF_SPEED, st.ffSpeed.toFloat())
             .putExtra(EXTRA_SHOW_FPS, st.showFps)
             .putExtra(EXTRA_WALLPAPER, wallpaperPath)
-            .putExtra(EXTRA_LAYOUT, if (sharedLayout) "shared" else Shots.key(game.id))
+            .putExtra(EXTRA_LAYOUT, if (sharedLayout) "shared_" + game.rgss.family else Shots.key(game.id))
             .putExtra(EXTRA_FILL, st.scaleMode == ScaleMode.STRETCH)
         return runCatching { context.startActivity(intent); null }
             .getOrElse { "Couldn't start the game: ${it.message}" }

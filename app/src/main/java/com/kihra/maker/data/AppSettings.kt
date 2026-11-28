@@ -30,7 +30,16 @@ data class AppSettings(
     val sharedLayout: Boolean = false,
     /** Display, controls and advanced settings come from the defaults for every game. */
     val sharedSettings: Boolean = false,
+    /** One settings profile per RPG Maker family (see Rgss.family). */
+    val engines: Map<String, EngineProfile> = emptyMap(),
 ) {
+    /** The profile of an engine family; the old global defaults/switches are the starting point. */
+    fun profile(r: Rgss): EngineProfile =
+        engines[r.family] ?: EngineProfile(defaults, sharedSettings, sharedLayout)
+
+    fun withProfile(r: Rgss, p: EngineProfile): AppSettings = copy(engines = engines + (r.family to p))
+
+
     companion object {
         private fun file(context: Context) = File(AppPaths.base(context), "settings.json")
 
@@ -52,6 +61,9 @@ data class AppSettings(
                 defaults = o.optJSONObject("defaults")?.let { GameSettings.fromJson(it) } ?: GameSettings(),
                 sharedLayout = o.optBoolean("sharedLayout", false),
                 sharedSettings = o.optBoolean("sharedSettings", false),
+                engines = o.optJSONObject("engines")?.let { e ->
+                    e.keys().asSequence().associateWith { k -> EngineProfile.fromJson(e.getJSONObject(k)) }
+                } ?: emptyMap(),
             )
         }.getOrDefault(AppSettings())
 
@@ -72,9 +84,30 @@ data class AppSettings(
                         .put("defaults", s.defaults.toJson())
                         .put("sharedLayout", s.sharedLayout)
                         .put("sharedSettings", s.sharedSettings)
+                        .put("engines", JSONObject().also { e -> s.engines.forEach { (k, v) -> e.put(k, v.toJson()) } })
                         .toString(2)
                 )
             }
         }
+    }
+}
+
+/** Defaults for new games of one RPG Maker family, plus whether its games share settings / one button layout. */
+data class EngineProfile(
+    val defaults: GameSettings = GameSettings(),
+    val shareSettings: Boolean = false,
+    val shareLayout: Boolean = false,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("defaults", defaults.toJson())
+        .put("shareSettings", shareSettings)
+        .put("shareLayout", shareLayout)
+
+    companion object {
+        fun fromJson(o: JSONObject) = EngineProfile(
+            defaults = o.optJSONObject("defaults")?.let { GameSettings.fromJson(it) } ?: GameSettings(),
+            shareSettings = o.optBoolean("shareSettings", false),
+            shareLayout = o.optBoolean("shareLayout", false),
+        )
     }
 }

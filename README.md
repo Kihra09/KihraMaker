@@ -104,3 +104,9 @@ scripts/build-engine.sh raises Graphics.frame_rate's cap from 120 to 960 so 4x-1
   `{"id":"x","files":["rpg_core.js"],"find":"old","replace":"new"}`. Built in: "Header is wrong" no longer stops loading.
 - Game logs now start with a **Game profile** (engine, RTP, plugin count, Game.ini, DLLs, top-level files).
 - 2000/2003: play time is recorded (the engine app writes `kihra_play.txt`, imported on return) and the show-FPS / FPS-cap settings are passed to the engine. Rebuild the engine app to get this.
+
+## Update 22
+
+- Settings > "Settings for each RPG Maker version": XP, VX, VX Ace, MV/MZ and 2000/2003 each have their own defaults,
+  "same settings for all games" and "one button layout for all games" switches. Old global values are the starting point.
+- Tap a game to play it; long-press opens its page with settings. First time still opens setup.

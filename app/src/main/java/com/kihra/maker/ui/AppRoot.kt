@@ -20,6 +20,7 @@ import com.kihra.maker.data.Downloads
 import com.kihra.maker.data.GameArt
 import com.kihra.maker.data.SaveBackup
 import com.kihra.maker.data.SessionLog
+import com.kihra.maker.data.ENGINE_FAMILIES
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -113,7 +114,7 @@ fun AppRoot(store: GameStore) {
     var backupsFor by remember { mutableStateOf<Game?>(null) }
     var gameForPicker by remember { mutableStateOf<Game?>(null) }
     var setupId by remember { mutableStateOf<String?>(null) }
-    var defaultsOpen by remember { mutableStateOf(false) }
+    var defaultsFor by remember { mutableStateOf<com.kihra.maker.data.Rgss?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -194,7 +195,7 @@ fun AppRoot(store: GameStore) {
                 if (games.any { it.id == result.game.id }) {
                     message = "That game is already in your library."
                 } else {
-                    update(games + result.game.copy(settings = settings.defaults))
+                    update(games + result.game.copy(settings = settings.profile(result.game.rgss).defaults))
                     message = "Added ${result.game.title}"
                 }
             }
@@ -458,8 +459,9 @@ fun AppRoot(store: GameStore) {
         val run: () -> Unit = {
             update(games.map { if (it.id == g.id) started else it })
             val wall = if (settings.wallpaperInGame) wallpaperFile?.absolutePath.orEmpty() else ""
-            val toRun = if (settings.sharedSettings) started.copy(settings = started.settings.sharedWith(settings.defaults)) else started
-            val err = EngineLauncher.launch(context, toRun, rtpPath, wall, safe, settings.sharedLayout)
+            val prof = settings.profile(g.rgss)
+            val toRun = if (prof.shareSettings) started.copy(settings = started.settings.sharedWith(prof.defaults)) else started
+            val err = EngineLauncher.launch(context, toRun, rtpPath, wall, safe, prof.shareLayout)
             if (err == null) SessionLog.markStart(context, started) else message = err
         }
         // Unpacked games live in the app's own storage; folders, zips and the RTP need file access.
@@ -568,8 +570,8 @@ fun AppRoot(store: GameStore) {
                                 onAddFolder = { withStorage { folderPicker.launch(null) } },
                                 onAddExe = { exePicker.launch(arrayOf("*/*")) },
                                 onAddZip = { zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
-                                onOpen = { if (it.configured) openId = it.id else setupId = it.id },
-                                onSetup = { setupId = it.id },
+                                onOpen = { if (it.configured) launchGame(it) else setupId = it.id },
+                                onSetup = { if (it.configured) openId = it.id else setupId = it.id },
                                 activeStreak = activeStreak,
                                 playtime = playtime,
                                 daysPlayed = daysPlayed,
@@ -623,7 +625,7 @@ fun AppRoot(store: GameStore) {
                                     }
                                 },
                                 onExportAll = { exportEverything() },
-                                onOpenDefaults = { defaultsOpen = true },
+                                onOpenDefaults = { defaultsFor = it },
                                 onRestoreAll = { restoreAllPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
                             )
                         }
@@ -680,14 +682,15 @@ fun AppRoot(store: GameStore) {
         }
 
         games.firstOrNull { it.id == setupId }?.let { g ->
-            val shared = settings.sharedSettings
+            val prof = settings.profile(g.rgss)
+            val shared = prof.shareSettings
             GameSetupDialog(
-                game = if (shared) g.copy(settings = g.settings.sharedWith(settings.defaults)) else g,
+                game = if (shared) g.copy(settings = g.settings.sharedWith(prof.defaults)) else g,
                 sharedNote = shared,
                 onChange = { st ->
                     if (shared) {
                         // Shared fields live in the defaults; the per-game ones stay on the game.
-                        changeSettings(settings.copy(defaults = st.copy(customRuby = "", gameFont = "", padMap = "", gestures = "", safeMode = false)))
+                        changeSettings(settings.withProfile(g.rgss, prof.copy(defaults = st.copy(customRuby = "", gameFont = "", padMap = "", gestures = "", safeMode = false))))
                         update(games.map {
                             if (it.id == g.id) it.copy(settings = it.settings.copy(customRuby = st.customRuby, gameFont = st.gameFont, padMap = st.padMap, gestures = st.gestures, safeMode = st.safeMode, pathCache = st.pathCache)) else it
                         })
@@ -715,11 +718,12 @@ fun AppRoot(store: GameStore) {
             )
         }
 
-        if (defaultsOpen) {
+        defaultsFor?.let { r ->
             DefaultsDialog(
-                s = settings.defaults,
-                onChange = { changeSettings(settings.copy(defaults = it)) },
-                onDone = { defaultsOpen = false },
+                s = settings.profile(r).defaults,
+                title = ENGINE_FAMILIES.firstOrNull { it.first == r.family }?.second ?: r.label,
+                onChange = { changeSettings(settings.withProfile(r, settings.profile(r).copy(defaults = it))) },
+                onDone = { defaultsFor = null },
             )
         }
 
