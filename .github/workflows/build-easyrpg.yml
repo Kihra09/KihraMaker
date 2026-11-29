@@ -4,7 +4,7 @@ name: Build EasyRPG engine (RPG Maker 2000/2003)
 # that KihraMaker starts for RPG Maker 2000/2003 games. Takes 40-70 minutes.
 # Run it once from the Actions tab, download the artifact "easyrpg-engine", install the APK.
 # Also starts by itself whenever this file is pushed (build id below), so no button is needed.
-# Build id: 24
+# Build id: 25
 on:
   workflow_dispatch:
   push:
@@ -98,7 +98,7 @@ jobs:
           set -e
           cd $HOME/ep/bs/android/Player/builds/android
           chmod +x gradlew
-          ./gradlew --no-daemon -PtoolchainDirs="$HOME/ep/bs/android" assembleDebug 2>&1 | tee $HOME/easyrpg-gradle.log | tail -n 60
+          ./gradlew --no-daemon -PtoolchainDirs="$HOME/ep/bs/android" -PcmakeOptions="-DPLAYER_BUILD_LIBLCF=ON" assembleDebug 2>&1 | tee $HOME/easyrpg-gradle.log | tail -n 60
           mkdir -p $HOME/out
           cp app/build/outputs/apk/debug/*.apk $HOME/out/KihraMaker-2000-2003-Engine.apk
       - name: Upload APK
