@@ -1,10 +1,11 @@
 name: Build EasyRPG engine (RPG Maker 2000/2003)
 
 # Manual only. Builds a companion engine app ("KihraMaker 2000/2003 Engine", package kihra.easyrpg)
-# that KihraMaker starts for RPG Maker 2000/2003 games. Takes 40-70 minutes.
-# Run it once from the Actions tab, download the artifact "easyrpg-engine", install the APK.
+# that is also merged into KihraMaker itself: the libraries are published as the release "easyrpg-libs",
+# and the app build (android.yml) unpacks them into the app. Takes 40-70 minutes, needed only once
+# (and again when this file changes). When it is done it starts the app build by itself.
 # Also starts by itself whenever this file is pushed (build id below), so no button is needed.
-# Build id: 27
+# Build id: 28
 on:
   workflow_dispatch:
   push:
@@ -12,7 +13,8 @@ on:
       - '.github/workflows/build-easyrpg.yml'
 
 permissions:
-  contents: read
+  contents: write   # publishes the "easyrpg-libs" release
+  actions: write    # starts the app build afterwards
 
 jobs:
   build:
@@ -121,6 +123,43 @@ jobs:
           ./gradlew --no-daemon -PtoolchainDirs="$HOME/ep/bs/android" "${EXTRA[@]}" assembleDebug 2>&1 | tee $HOME/easyrpg-gradle.log | tail -n 60
           mkdir -p $HOME/out
           cp app/build/outputs/apk/debug/*.apk $HOME/out/KihraMaker-2000-2003-Engine.apk
+      - name: Package libraries for KihraMaker
+        shell: bash
+        run: |
+          set -eo pipefail
+          cd $HOME/ep/bs/android/Player/builds/android
+          rm -rf $HOME/pkg $HOME/apkx
+          mkdir -p $HOME/pkg/jniLibs/arm64-v8a $HOME/pkg/assets $HOME/apkx
+          unzip -q -o $HOME/out/KihraMaker-2000-2003-Engine.apk 'lib/arm64-v8a/*' -d $HOME/apkx
+          unzip -q -o $HOME/out/KihraMaker-2000-2003-Engine.apk 'assets/*' -d $HOME/apkx || true
+          cp $HOME/apkx/lib/arm64-v8a/*.so $HOME/pkg/jniLibs/arm64-v8a/
+          if [ -d $HOME/apkx/assets ]; then cp -r $HOME/apkx/assets/. $HOME/pkg/assets/; fi
+          AAR="$(find . -name 'SDL3*.aar' | head -n 1)"
+          test -n "$AAR" || { echo "SDL3 aar not found"; exit 1; }
+          cp "$AAR" $HOME/pkg/SDL3.aar
+          cd $HOME/pkg/jniLibs/arm64-v8a
+          # The app's own engine ships another libc++_shared.so (older NDK): give this one a different name.
+          if [ -f libc++_shared.so ]; then
+            sudo apt-get install -y -qq patchelf
+            mv libc++_shared.so libkihra_cxx28.so
+            for f in *.so; do patchelf --replace-needed libc++_shared.so libkihra_cxx28.so "$f" 2>/dev/null || true; done
+          fi
+          STRIP="$(ls $ANDROID_HOME/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip 2>/dev/null | tail -n 1 || true)"
+          if [ -n "$STRIP" ]; then for f in *.so; do "$STRIP" --strip-unneeded "$f" || true; done; fi
+          ls -la
+          (cd $HOME/pkg && zip -qr $HOME/out/easyrpg-libs.zip .)
+          ls -la $HOME/out
+      - name: Publish libraries as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -eo pipefail
+          gh release delete easyrpg-libs --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create easyrpg-libs $HOME/out/easyrpg-libs.zip --repo "$GITHUB_REPOSITORY" \
+            --title "EasyRPG engine libraries" --notes "Built by the Build EasyRPG engine workflow. Used by the app build." \
+            --target "$GITHUB_SHA"
+          gh workflow run android.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.ref_name }}" || true
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

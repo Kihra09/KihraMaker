@@ -1,4 +1,4 @@
-package org.libsdl.app;
+package kihra.sdl2;
 
 import android.media.AudioFormat;
 import android.media.AudioManager;

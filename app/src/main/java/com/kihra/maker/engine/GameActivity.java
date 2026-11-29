@@ -43,7 +43,7 @@ import android.widget.TextView;
 import com.hatkid.mkxpz.gamepad.Gamepad;
 import com.hatkid.mkxpz.gamepad.GamepadConfig;
 
-import org.libsdl.app.SDLActivity;
+import kihra.sdl2.SDLActivity;
 
 import java.util.Locale;
 

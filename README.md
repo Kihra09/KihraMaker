@@ -93,6 +93,18 @@ scripts/build-engine.sh raises Graphics.frame_rate's cap from 120 to 960 so 4x-1
 - Update 18: MV/MZ games write their own log (missing files, errors, loading state) into the game log.
 - Update 19: MV/MZ files with "%" in the name load (no double decoding); NW.js layer handles latin1/binary/hex encodings and more Buffer methods; log shows the last scripts served before an error plus column and stack.
 
+## RPG Maker 2000/2003 (built into the app since update 28)
+
+EasyRPG runs inside KihraMaker on the same game screen as the other versions (your controls, layout, wallpaper,
+menu, achievement pop-up and play time). Its own options are in the in-game menu: "2000/2003 engine settings".
+
+- One-time setup: GitHub -> Actions -> "Build EasyRPG engine" (starts by itself when its file is pushed, 40-70 min).
+  It publishes the release `easyrpg-libs` and then starts the app build, which unpacks the libraries into `app/easylibs`.
+  Without that release the app still builds, but 2000/2003 games can't start.
+- SDL2 (XP/VX/VX Ace) and SDL3 (EasyRPG) Java classes would clash, so SDL2 lives in package `kihra.sdl2`
+  (`scripts/build-engine.sh` renames it in the SDL2 C sources too).
+- Saves go to `kihra_saves/` inside the game folder.
+
 ## Update 20
 
 - **RPG Maker 2000/2003** now starts through a companion engine app (EasyRPG, package `kihra.easyrpg`).

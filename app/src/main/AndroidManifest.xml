@@ -15,9 +15,7 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
 
-    <queries><package android:name="kihra.easyrpg" /></queries>
-
-    <application
+        <application
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="true"
@@ -52,6 +50,19 @@
         <!-- Runs in its own process: the Ruby VM can't be restarted, so closing a game ends this process only. -->
         <activity
             android:name=".engine.GameActivity"
+            android:process=":game"
+            android:exported="false"
+            android:theme="@style/Theme.KihraMaker.Game"
+            android:launchMode="singleTask"
+            android:alwaysRetainTaskState="true"
+            android:screenOrientation="sensorLandscape"
+            android:immersive="true"
+            android:preferMinimalPostProcessing="true"
+            android:resizeableActivity="true"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|density|keyboard|keyboardHidden|navigation" />
+
+        <activity
+            android:name=".engine.EasyGameActivity"
             android:process=":game"
             android:exported="false"
             android:theme="@style/Theme.KihraMaker.Game"

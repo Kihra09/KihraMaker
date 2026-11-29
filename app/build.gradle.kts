@@ -3,6 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// RPG Maker 2000/2003 engine (EasyRPG): built once by the "Build EasyRPG engine" workflow and published as
+// the release "easyrpg-libs"; the app workflows unpack it into app/easylibs. Without it the app still
+// builds, but 2000/2003 games can't start.
+val hasEasy = file("easylibs/SDL3.aar").exists()
+
 android {
     namespace = "com.kihra.maker"
     compileSdk = 34
@@ -55,6 +60,17 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            pickFirsts += "**/libSDL3.so"
+        }
+    }
+
+    sourceSets {
+        getByName("main") {
+            if (hasEasy) {
+                java.srcDir("src/easy/java")
+                jniLibs.srcDir("easylibs/jniLibs")
+                assets.srcDir("easylibs/assets")
+            }
         }
     }
 
@@ -81,6 +97,7 @@ dependencies {
     implementation("androidx.documentfile:documentfile:1.0.1")
     // Used by the on-screen gamepad layout
     implementation("com.intuit.sdp:sdp-android:1.1.0")
+    if (hasEasy) implementation(files("easylibs/SDL3.aar"))
 
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.compose.ui:ui")

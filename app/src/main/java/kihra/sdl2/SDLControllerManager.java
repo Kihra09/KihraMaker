@@ -1,4 +1,4 @@
-package org.libsdl.app;
+package kihra.sdl2;
 
 import java.util.ArrayList;
 import java.util.Collections;

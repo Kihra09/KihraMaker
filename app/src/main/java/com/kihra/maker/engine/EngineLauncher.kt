@@ -45,7 +45,7 @@ object EngineLauncher {
     ): String? {
         runCatching { File(game.path, "kihra_boot.txt").delete() }
         if (game.rgss.isWeb) return launchWeb(context, game, wallpaperPath, sharedLayout)
-        if (game.rgss == Rgss.EASYRPG) return launchEasyRpg(context, game)
+        if (game.rgss == Rgss.EASYRPG) return launchEasyRpg(context, game, wallpaperPath, sharedLayout)
         val dir = File(game.path)
         val rtps = mutableListOf<String>()
 
@@ -132,37 +132,43 @@ object EngineLauncher {
             ?.let { "Can't write the game's settings file (is the folder read-only?)." }
     }
 
-    const val EASYRPG_PACKAGE = "kihra.easyrpg"
-    private const val EASYRPG_ACTIVITY = "org.easyrpg.player.player.EasyRpgPlayerActivity"
+    private const val EASY_ACTIVITY = "com.kihra.maker.engine.EasyGameActivity"
 
-    fun easyRpgInstalled(context: Context): Boolean = runCatching {
-        context.packageManager.getPackageInfo(EASYRPG_PACKAGE, 0); true
-    }.getOrDefault(false)
+    /** True when this build contains the RPG Maker 2000/2003 engine (see the "Build EasyRPG engine" workflow). */
+    fun easyRpgAvailable(): Boolean = runCatching { Class.forName(EASY_ACTIVITY); true }.getOrDefault(false)
 
-    /** RPG Maker 2000/2003 games run in the companion EasyRPG engine app. */
-    private fun launchEasyRpg(context: Context, game: Game): String? {
+    /** RPG Maker 2000/2003 games run in the EasyRPG engine inside this app, on KihraMaker's own game screen. */
+    private fun launchEasyRpg(context: Context, game: Game, wallpaperPath: String, sharedLayout: Boolean): String? {
         if (game.fromZip) return "2000/2003 games must be extracted first (zip play isn't supported for them)."
         val dir = File(game.path)
         if (!dir.isDirectory) return "The game folder is missing: ${game.path}"
-        if (!easyRpgInstalled(context)) {
-            return "The 2000/2003 engine app isn't installed. Build it with the 'Build EasyRPG engine' action on GitHub " +
-                "(see the README), install the APK, then try again."
+        if (!easyRpgAvailable()) {
+            return "This build of the app doesn't contain the 2000/2003 engine yet. Run the 'Build EasyRPG engine' " +
+                "action on GitHub once, then push any change so the app is rebuilt with it."
         }
+        val st = game.settings
         val save = File(dir, "kihra_saves").apply { mkdirs() }
-        val log = File(dir, "kihra_easyrpg_log.txt")
         val args = mutableListOf("--project-path", dir.absolutePath, "--save-path", save.absolutePath)
-        if (game.settings.showFps) args += "--show-fps"
-        if (game.settings.fpsCap > 0) args += listOf("--no-vsync", "--fps-limit", game.settings.fpsCap.toString())
-        if (game.settings.gameFont.isNotBlank()) { /* the engine uses its own fonts */ }
+        if (st.showFps) args += "--show-fps"
+        if (st.fpsCap > 0) args += listOf("--no-vsync", "--fps-limit", st.fpsCap.toString())
+        if (st.scaleMode == ScaleMode.STRETCH) args += "--stretch"
         return runCatching {
             context.startActivity(
-                Intent().setClassName(EASYRPG_PACKAGE, EASYRPG_ACTIVITY)
-                    .putExtra("project_path", dir.absolutePath)
-                    .putExtra("save_path", save.absolutePath)
-                    .putExtra("log_file", log.absolutePath)
-                    .putExtra("standalone_mode", true)
+                Intent().setClassName(context.packageName, EASY_ACTIVITY)
                     .putExtra("command_line", args.toTypedArray())
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(EXTRA_PATH, game.path)
+                    .putExtra(EXTRA_TITLE, game.title)
+                    .putExtra(EXTRA_GAME_ID, game.id)
+                    .putExtra(EXTRA_CONTROLS_OPACITY, st.controlsOpacity)
+                    .putExtra(EXTRA_CONTROLS_SCALE, st.controlsScale)
+                    .putExtra(EXTRA_DIAGONAL, st.diagonalPad)
+                    .putExtra(EXTRA_HAPTICS, st.haptics)
+                    .putExtra(EXTRA_JOYSTICK, st.joystick)
+                    .putExtra(EXTRA_PADMAP, st.padMap)
+                    .putExtra(EXTRA_GESTURES, st.gestures)
+                    .putExtra(EXTRA_WALLPAPER, wallpaperPath)
+                    .putExtra(EXTRA_LAYOUT, if (sharedLayout) "shared_" + game.rgss.family else Shots.key(game.id))
+                    .putExtra(EXTRA_FILL, st.scaleMode == ScaleMode.STRETCH)
             )
             null
         }.getOrElse { "Couldn't start the 2000/2003 engine: ${it.message}" }

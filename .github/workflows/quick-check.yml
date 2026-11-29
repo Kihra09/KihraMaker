@@ -19,6 +19,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+      - name: Fetch the RPG Maker 2000/2003 engine libraries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p app/easylibs
+          if gh release download easyrpg-libs --repo "$GITHUB_REPOSITORY" --pattern easyrpg-libs.zip --dir /tmp 2>/dev/null; then
+            unzip -oq /tmp/easyrpg-libs.zip -d app/easylibs
+            echo "EasyRPG libraries unpacked:"; ls app/easylibs app/easylibs/jniLibs/arm64-v8a
+          else
+            echo "No EasyRPG libraries yet (run the Build EasyRPG engine workflow): the app is built without 2000/2003 support."
+          fi
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
