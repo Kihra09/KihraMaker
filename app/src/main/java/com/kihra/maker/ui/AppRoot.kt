@@ -514,9 +514,15 @@ fun AppRoot(store: GameStore) {
             }
 
             if (open != null) {
-                BackHandler { openId = null }
+                GameCardHost(
+                    games = games,
+                    selectedId = open.id,
+                    onSelect = { openId = it },
+                    onBack = { openId = null },
+                ) { open ->
                 GameDetailScreen(
                     game = open,
+                    shots = shots,
                     onBack = { openId = null },
                     onSettingsChange = { s ->
                         update(games.map { if (it.id == open.id) it.copy(settings = s) else it })
@@ -530,6 +536,7 @@ fun AppRoot(store: GameStore) {
                     actions = DetailActions(
                         onFavorite = { update(games.map { if (it.id == open.id) it.copy(favorite = !it.favorite) else it }) },
                         onTags = { tg -> update(games.map { if (it.id == open.id) it.copy(tags = tg) else it }) },
+                        onDescription = { d -> update(games.map { if (it.id == open.id) it.copy(description = d) else it }) },
                         onStatus = { st -> update(games.map { if (it.id == open.id) it.copy(status = st) else it }) },
                         onRename = { name -> update(games.map { if (it.id == open.id) it.copy(title = name) else it }) },
                         onPickIcon = { gameForPicker = open; iconPicker.launch(arrayOf("image/*")) },
@@ -551,6 +558,7 @@ fun AppRoot(store: GameStore) {
                         }
                     },
                 )
+                }
             } else {
                 val tabs = listOf(
                     "Assistant" to Icons.Filled.Insights,

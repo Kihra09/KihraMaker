@@ -129,3 +129,8 @@ menu, achievement pop-up and play time). Its own options are in the in-game menu
   one button layout are shared by XP, VX, VX Ace, MV/MZ and 2000/2003. Switches turn sharing off per setting group.
 - Engine-only options (resolution, path cache, safe mode, font, custom Ruby; NW.js layer; EasyRPG's own options) stay per engine.
 - Unit tests run in the quick compile check (`app/src/test`). Reference-game checklist: `docs/TEST-GAMES.md`.
+
+## Update 33
+- Game card: swipe the icon strip on top (or the card) to switch games; card shows cover, About text, screenshots gallery.
+- Fast-forward is now an on-screen draggable button in every engine.
+- Shared settings no longer touch FPS cap, frame skip or smoothing (fixes lag). Controls layout and the fast-forward button are shared by every engine.

@@ -132,6 +132,10 @@ fun GameSettings.sharedWith(unified: GameSettings): GameSettings = unified.copy(
     safeMode = safeMode,
     pathCache = pathCache,
     renderScale = renderScale,
+    // Performance stays with the game too: a shared cap or frame skip must never slow another engine.
+    fpsCap = fpsCap,
+    frameSkip = frameSkip,
+    smoothScaling = smoothScaling,
 )
 
 /** The options that only some engines have: kept per game and never taken from the shared settings. */
@@ -141,6 +145,9 @@ fun GameSettings.engineOnlyFrom(other: GameSettings): GameSettings = copy(
     safeMode = other.safeMode,
     pathCache = other.pathCache,
     renderScale = other.renderScale,
+    fpsCap = other.fpsCap,
+    frameSkip = other.frameSkip,
+    smoothScaling = other.smoothScaling,
 )
 
 data class Game(
@@ -169,6 +176,8 @@ data class Game(
     val status: String = "",
     /** Comma-separated tags, e.g. "horror,rpg". */
     val tags: String = "",
+    /** Free text shown on the game's card (written by the player). */
+    val description: String = "",
     /** The player has been through the setup screen for this game. */
     val configured: Boolean = false,
 ) {
@@ -189,6 +198,7 @@ data class Game(
         put("favorite", favorite)
         put("status", status)
         put("tags", tags)
+        put("description", description)
         put("configured", configured)
         put("ffSpeed", settings.ffSpeed)
         put("renderScale", settings.renderScale.toDouble())
@@ -234,6 +244,7 @@ data class Game(
                 favorite = o.optBoolean("favorite", false),
                 status = o.optString("status", ""),
                 tags = o.optString("tags", ""),
+                description = o.optString("description", ""),
                 configured = o.optBoolean("configured", false),
                 settings = GameSettings(
                     scaleMode = runCatching { ScaleMode.valueOf(o.getString("scaleMode")) }

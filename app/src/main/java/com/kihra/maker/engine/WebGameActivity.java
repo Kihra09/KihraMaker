@@ -70,6 +70,7 @@ public class WebGameActivity extends Activity {
     private AchievementPopup achievements;
     private boolean ready = false;
     private boolean fast = false;
+    private FastForwardButton fastButton;
     private int missing = 0;
     private volatile int served = 0;
     private WebPatches patches;
@@ -455,6 +456,7 @@ public class WebGameActivity extends Activity {
                 getIntent().getBooleanExtra(EngineLauncher.EXTRA_JOYSTICK, false),
                 cfg.diagonalMovement, cfg.opacity, downL, upL, this::showMenu);
         controls.install();
+        fastButton = new FastForwardButton(this, root, getIntent().getFloatExtra(EngineLauncher.EXTRA_CONTROLS_OPACITY, 0.6f), this::toggleFast, () -> fast);
 
         gestures = new GestureHandler(root,
                 getIntent().getStringExtra(EngineLauncher.EXTRA_GESTURES),
@@ -505,6 +507,7 @@ public class WebGameActivity extends Activity {
         int n = fast ? Math.max(1, Math.min(16, Math.round(getIntent().getFloatExtra(EngineLauncher.EXTRA_FF_SPEED, 2f)))) : 1;
         web.evaluateJavascript("(function(n){var S=window.SceneManager;if(!S)return;if(!S.__kOrig)S.__kOrig=S.updateScene;"
                 + "S.updateScene=function(){var f=S.__kOrig;for(var i=0;i<n;i++)f.apply(this,arguments)}})(" + n + ");", null);
+        if (fastButton != null) fastButton.refresh();
         Toast.makeText(this, fast ? "Fast forward " + n + "x" : "Normal speed", Toast.LENGTH_SHORT).show();
     }
 

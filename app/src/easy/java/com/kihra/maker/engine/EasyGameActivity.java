@@ -52,6 +52,7 @@ public class EasyGameActivity extends EasyRpgPlayerActivity {
     private GestureHandler mGestures;
     private AchievementPopup mAch;
     private boolean mFast = false;
+    private FastForwardButton mFastButton;
     private final java.util.HashMap<Integer, Integer> mPadMap = new java.util.HashMap<>();
 
     @Override
@@ -100,6 +101,7 @@ public class EasyGameActivity extends EasyRpgPlayerActivity {
                     getIntent().getBooleanExtra(EngineLauncher.EXTRA_JOYSTICK, false),
                     cfg.diagonalMovement, cfg.opacity, downL, upL, this::showMenu);
             mControls.install();
+            mFastButton = new FastForwardButton(this, mLayout, getIntent().getFloatExtra(EngineLauncher.EXTRA_CONTROLS_OPACITY, 0.6f), this::toggleFastForward, () -> mFast);
             setupWallpaper();
             mAch = new AchievementPopup(this, mLayout, () -> {
                 if (mSegmentStart > 0) {
@@ -224,6 +226,7 @@ public class EasyGameActivity extends EasyRpgPlayerActivity {
         mFast = !mFast;
         if (mFast) SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_F);
         else SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_F);
+        if (mFastButton != null) mFastButton.refresh();
         Toast.makeText(this, mFast ? "Fast forward on" : "Normal speed", Toast.LENGTH_SHORT).show();
     }
 

@@ -116,4 +116,16 @@ object PlayLog {
             else -> "${minutes / 60} h ${minutes % 60} min"
         }
     }
+
+    /** "today", "3 days ago", ... for a last-played timestamp. */
+    fun ago(time: Long): String {
+        val days = (System.currentTimeMillis() - time) / 86_400_000L
+        return when {
+            time <= 0 -> "never"
+            days < 1 -> "today"
+            days == 1L -> "yesterday"
+            days < 60 -> "$days days ago"
+            else -> "${days / 30} months ago"
+        }
+    }
 }

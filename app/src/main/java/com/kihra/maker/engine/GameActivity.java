@@ -120,6 +120,7 @@ public class GameActivity extends SDLActivity {
                     getIntent().getBooleanExtra(EngineLauncher.EXTRA_JOYSTICK, false),
                     cfg.diagonalMovement, cfg.opacity, downL, upL, this::showMenu);
             mControls.install();
+            mFastButton = new FastForwardButton(this, mLayout, getIntent().getFloatExtra(EngineLauncher.EXTRA_CONTROLS_OPACITY, 0.6f), this::toggleFastForward, () -> mFast);
         }
 
         tvFps = new TextView(this);
@@ -259,6 +260,7 @@ public class GameActivity extends SDLActivity {
     }
 
     private boolean mFast = false;
+    private FastForwardButton mFastButton;
 
     /** Switches between normal speed and the fast-forward speed chosen in the game's settings. */
     private void toggleFastForward() {
@@ -266,6 +268,7 @@ public class GameActivity extends SDLActivity {
         mFast = !mFast;
         float x = mFast ? chosen : 1f;
         sendCommand("speed " + x);
+        if (mFastButton != null) mFastButton.refresh();
         Toast.makeText(this, mFast ? "Fast forward " + (int) chosen + "x" : "Normal speed", Toast.LENGTH_SHORT).show();
     }
 

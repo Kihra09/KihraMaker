@@ -1,6 +1,13 @@
 package com.kihra.maker.ui
 
 import androidx.activity.compose.BackHandler
+import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -69,6 +76,7 @@ class DetailActions(
     val onImportSaves: () -> Unit,
     val onOpenSetup: () -> Unit = {},
     val onTags: (String) -> Unit = {},
+    val onDescription: (String) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,47 +93,50 @@ fun GameDetailScreen(
     actions: DetailActions,
     backupCount: Int,
     segments: List<PlayLog.Segment> = emptyList(),
+    shots: List<com.kihra.maker.data.Shots.Shot> = emptyList(),
 ) {
-    BackHandler(onBack = onBack)
     var confirmRemove by remember { mutableStateOf(false) }
     var editDialog by remember { mutableStateOf(false) }
     val s = game.settings
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = { Text(game.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = actions.onFavorite) {
-                        Icon(
-                            if (game.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                            contentDescription = "Favorite",
-                            tint = if (game.favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(onClick = { editDialog = true }) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Edit game")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                ),
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+            GameHero(
+                game = game,
+                playedMs = playedMs,
+                onPlay = onPlay,
+                onFavorite = actions.onFavorite,
+                onEdit = { editDialog = true },
+                onStatus = actions.onStatus,
             )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
+
+            val desc = game.description.trim()
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("About", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (desc.isNotEmpty()) desc else "No description yet. Tap Edit to write one.",
+                        color = if (desc.isNotEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "${game.rgss.label}" + (if (game.lastPlayed > 0) "  \u00B7  last played " + PlayLog.ago(game.lastPlayed) else ""),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            ScreenshotsCard(game, shots)
+
             val notes by androidx.compose.runtime.produceState(emptyList<com.kihra.maker.data.Compat.Note>(), game.id, rtpInstalled) {
                 value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     com.kihra.maker.data.Compat.check(game, rtpInstalled)
@@ -144,35 +155,6 @@ fun GameDetailScreen(
                         "This zip is compressed, so loading and music can be slower than from an " +
                             "unpacked copy.",
                         isError = false,
-                    )
-                }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                GameIcon(game, 56.dp)
-                Column {
-                    Text("Total play time", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                    Text(PlayLog.format(playedMs), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-                }
-            }
-
-            Button(
-                onClick = onPlay,
-                enabled = game.rgss.supported,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Play", fontWeight = FontWeight.SemiBold)
-            }
-
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("" to "No status", "playing" to "Playing", "finished" to "Finished", "hold" to "Backlog", "dropped" to "Dropped").forEach { (key, label) ->
-                    FilterChip(
-                        selected = game.status == key,
-                        onClick = { actions.onStatus(key) },
-                        label = { Text(label) },
                     )
                 }
             }
@@ -223,17 +205,18 @@ fun GameDetailScreen(
             TextButton(onClick = { confirmRemove = true }) {
                 Text("Remove from library", color = MaterialTheme.colorScheme.error)
             }
-        }
     }
 
     if (editDialog) {
         var title by remember(game.id) { mutableStateOf(game.title) }
+        var descText by remember(game.id) { mutableStateOf(game.description) }
         AlertDialog(
             onDismissRequest = { editDialog = false },
             title = { Text("Edit game") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Name") }, singleLine = true)
+                    OutlinedTextField(value = descText, onValueChange = { descText = it.take(600) }, label = { Text("Description") }, minLines = 3, maxLines = 6)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         GameIcon(game, 48.dp)
                         OutlinedButton(onClick = { editDialog = false; actions.onPickIcon() }) { Text("Choose icon") }
@@ -244,6 +227,7 @@ fun GameDetailScreen(
             confirmButton = {
                 TextButton(onClick = {
                     if (title.isNotBlank()) actions.onRename(title.trim())
+                    if (descText != game.description) actions.onDescription(descText.trim())
                     editDialog = false
                 }) { Text("Save") }
             },
@@ -307,5 +291,231 @@ internal fun InfoCard(text: String, isError: Boolean) {
             modifier = Modifier.padding(16.dp),
             color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         )
+    }
+}
+
+/** Cover picture, title, play time, Play button and status. */
+@Composable
+private fun GameHero(
+    game: Game,
+    playedMs: Long,
+    onPlay: () -> Unit,
+    onFavorite: () -> Unit,
+    onEdit: () -> Unit,
+    onStatus: (String) -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val coverFile by androidx.compose.runtime.produceState<java.io.File?>(null, game.id, IconVersion.value) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.kihra.maker.data.GameArt.coverFile(context, game)
+        }
+    }
+    val cover = rememberImage(coverFile, 900)
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column {
+            Box(Modifier.fillMaxWidth().height(190.dp)) {
+                if (cover != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = cover,
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(Color.Transparent, Color(0xAA000000)),
+                            )
+                        )
+                    )
+                } else {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { GameIcon(game, 96.dp) }
+                }
+                Row(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+                    IconButton(onClick = onFavorite) {
+                        Icon(
+                            if (game.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                            contentDescription = "Favorite",
+                            tint = if (game.favorite) MaterialTheme.colorScheme.primary else Color.White,
+                        )
+                    }
+                    IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Edit game", tint = Color.White) }
+                }
+                Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+                    Text(
+                        game.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (cover != null) Color.White else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        if (playedMs > 0) "Played " + PlayLog.format(playedMs) else "Not played yet",
+                        color = if (cover != null) Color(0xDDFFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = onPlay,
+                    enabled = game.rgss.supported,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Play", fontWeight = FontWeight.SemiBold)
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("" to "No status", "playing" to "Playing", "finished" to "Finished", "hold" to "Backlog", "dropped" to "Dropped").forEach { (key, label) ->
+                        FilterChip(selected = game.status == key, onClick = { onStatus(key) }, label = { Text(label) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** All screenshots of the game as a gallery; tap one to see it large. */
+@Composable
+private fun ScreenshotsCard(game: Game, all: List<com.kihra.maker.data.Shots.Shot>) {
+    val key = com.kihra.maker.data.Shots.key(game.id)
+    val mine = remember(all, key) { all.filter { it.gameKey == key } }
+    var open by remember(game.id) { mutableStateOf<com.kihra.maker.data.Shots.Shot?>(null) }
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Screenshots (${mine.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            if (mine.isEmpty()) {
+                Text(
+                    "None yet. In a game, open the menu and choose Screenshot; they all show up here.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                mine.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        row.forEach { shot ->
+                            val img = rememberImage(shot.file, 420)
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .aspectRatio(4f / 3f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .clickable { open = shot },
+                            ) {
+                                if (img != null) {
+                                    androidx.compose.foundation.Image(
+                                        bitmap = img,
+                                        contentDescription = null,
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            }
+                        }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+    open?.let { shot ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { open = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            val big = rememberImage(shot.file, 1600)
+            Box(
+                Modifier.fillMaxSize().background(Color.Black).clickable { open = null },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (big != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = big,
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Full-screen card of one game. Top: a strip of game icons with titles; swipe it (or the card) to switch
+ * games. Below: the card of the selected game ([page]).
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun GameCardHost(
+    games: List<Game>,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+    onBack: () -> Unit,
+    page: @Composable (Game) -> Unit,
+) {
+    BackHandler(onBack = onBack)
+    if (games.isEmpty()) return
+    val start = remember { games.indexOfFirst { it.id == selectedId }.coerceAtLeast(0) }
+    val strip = androidx.compose.foundation.pager.rememberPagerState(initialPage = start) { games.size }
+    val cards = androidx.compose.foundation.pager.rememberPagerState(initialPage = start) { games.size }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.runtime.LaunchedEffect(strip.settledPage) {
+        if (cards.currentPage != strip.settledPage) cards.animateScrollToPage(strip.settledPage)
+    }
+    androidx.compose.runtime.LaunchedEffect(cards.settledPage) {
+        if (strip.currentPage != cards.settledPage) strip.animateScrollToPage(cards.settledPage)
+        games.getOrNull(cards.settledPage)?.let { if (it.id != selectedId) onSelect(it.id) }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f)) {
+                val itemW = 88.dp
+                androidx.compose.foundation.pager.HorizontalPager(
+                    state = strip,
+                    pageSize = androidx.compose.foundation.pager.PageSize.Fixed(itemW),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = (maxWidth - itemW) / 2),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { i ->
+                    val g = games[i]
+                    val selected = strip.currentPage == i
+                    Column(
+                        Modifier
+                            .width(itemW)
+                            .clickable { scope.launch { strip.animateScrollToPage(i) } }
+                            .padding(vertical = 6.dp)
+                            .alpha(if (selected) 1f else 0.55f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        GameIcon(g, if (selected) 52.dp else 44.dp)
+                        Text(
+                            g.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+        }
+        androidx.compose.foundation.pager.HorizontalPager(
+            state = cards,
+            modifier = Modifier.fillMaxSize(),
+            key = { games[it].id },
+        ) { i -> page(games[i]) }
     }
 }

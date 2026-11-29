@@ -85,6 +85,7 @@ fun GameSettingsEditor(
                                 FilterChip(selected = s.scaleMode == mode, onClick = { onChange(s.copy(scaleMode = mode)) }, label = { Text(mode.label) })
                             }
                         }
+                        if (forGame) {
                         Text("Frame rate cap (a cap turns fast forward off)", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(0 to "Game default", 30 to "30 FPS", 60 to "60 FPS").forEach { (fps, label) ->
@@ -92,6 +93,7 @@ fun GameSettingsEditor(
                             }
                         }
                         SwitchRow("Smooth scaling (blurs pixels)", s.smoothScaling) { onChange(s.copy(smoothScaling = it)) }
+                        }
                         SwitchRow("Show FPS counter", s.showFps) { onChange(s.copy(showFps = it)) }
                     }
                     if (forGame) {
@@ -155,7 +157,9 @@ fun GameSettingsEditor(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (forGame) {
                         SwitchRow("Frame skip (smoother on slow phones)", s.frameSkip) { onChange(s.copy(frameSkip = it)) }
+                        }
                     }
                     if (eng) {
                         SwitchRow("Index all files at start (slower start)", s.pathCache) { onChange(s.copy(pathCache = it)) }
@@ -310,7 +314,7 @@ fun GameSetupDialog(
                     maxLines = 1,
                 )
                 Text(
-                    if (sharedNote) "Shared settings are on: controls, display, gestures and FPS are the same for every RPG Maker game (change them in Settings). Resolution, safe mode, path cache, font and fixes stay per game. Long-press a game, then open its settings, to see this again."
+                    if (sharedNote) "Shared settings are on: controls, display and gestures are the same for every RPG Maker game (change them in Settings). FPS cap, frame skip, smoothing, resolution, safe mode, path cache, font and fixes stay per game. Long-press a game, then open its settings, to see this again."
                     else "These settings are saved for this game only. Long-press the game in the library and open its settings to see this again.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
