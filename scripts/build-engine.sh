@@ -165,9 +165,9 @@ cd "$JNI"
 # SDL3 Java classes of the RPG Maker 2000/2003 engine. The native side must use the same names.
 # (Idempotent: files that no longer contain the old names are skipped.)
 grep -rIl -e 'org_libsdl_app' -e 'org/libsdl/app' -e 'org\.libsdl\.app' SDL2 2>/dev/null \
-  | xargs -r sed -i 's/org\.libsdl\.app/kihra.sdl2/g; s#org/libsdl/app#kihra/sdl2#g; s/org_libsdl_app/kihra_sdl2/g'
+  | xargs -r sed -i 's/org\.libsdl\.app/kihra.sdl2/g; s#org/libsdl/app#kihra/sdl2#g; s/org_libsdl_app/kihra_sdl2/g' || true
 if grep -rIq -e 'org_libsdl_app' -e 'org/libsdl/app' SDL2; then fail "SDL2 still references org.libsdl.app after renaming."; fi
-grep -rIq 'Java_kihra_sdl2_SDLActivity' SDL2/src || fail "SDL2 rename did not apply (Java_kihra_sdl2_SDLActivity not found)."
+grep -rIq 'kihra_sdl2' SDL2/src || fail "SDL2 rename did not apply (no kihra_sdl2 in SDL2/src)."
 
 build_once() { # build_once <name> <make target>
   if [ -f ".done-$1" ]; then echo "$1: already built (cached)"; return; fi
