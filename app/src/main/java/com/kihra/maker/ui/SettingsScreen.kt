@@ -59,6 +59,7 @@ fun SettingsScreen(
     onExportAll: () -> Unit,
     onRestoreAll: () -> Unit,
     onOpenDefaults: (com.kihra.maker.data.Rgss) -> Unit = {},
+    onOpenUnified: () -> Unit = {},
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -73,65 +74,53 @@ fun SettingsScreen(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Section("Settings for each RPG Maker version")
+            Section("All RPG Maker engines (one set)")
             Text(
-                "Every version has its own settings. They are used for new games of that version, and for all of its games when sharing is on.",
+                "XP, VX, VX Ace, MV/MZ and 2000/2003 use the same controls, display options, gestures, FPS settings and button layout, so you set them once.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            var warn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Pair<com.kihra.maker.data.Rgss, String>?>(null) }
-            val reps = mapOf(
-                "XP" to com.kihra.maker.data.Rgss.XP, "VX" to com.kihra.maker.data.Rgss.VX, "VXACE" to com.kihra.maker.data.Rgss.VX_ACE,
-                "WEB" to com.kihra.maker.data.Rgss.MV, "OLD" to com.kihra.maker.data.Rgss.EASYRPG,
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onOpenUnified, modifier = Modifier.fillMaxWidth()) { Text("Shared settings") }
+                    SwitchRow("Use the shared settings for every game", settings.unifiedOn) { onChange(settings.copy(unifiedOn = it)) }
+                    SwitchRow("One button layout for every engine", settings.unifiedLayout) { onChange(settings.copy(unifiedLayout = it)) }
+                    Text(
+                        "Turn a switch off to give each game its own copy. Risk of sharing: a setting that suits one game may be wrong for another (for example an FPS cap), and a game that needs a key your shared layout doesn't have.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Section("Only in one engine")
+            Text(
+                "These can't be shared, because the other engines don't have them.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            com.kihra.maker.data.ENGINE_FAMILIES.forEach { (key, name) ->
-                val r = reps.getValue(key)
-                val prof = settings.profile(r)
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(name, fontWeight = FontWeight.SemiBold)
-                        OutlinedButton(onClick = { onOpenDefaults(r) }, modifier = Modifier.fillMaxWidth()) { Text("$name settings") }
-                        SwitchRow("Same settings for all $name games", prof.shareSettings) {
-                            if (it) warn = r to "settings" else onChange(settings.withProfile(r, prof.copy(shareSettings = false)))
-                        }
-                        SwitchRow("One button layout for all $name games", prof.shareLayout) {
-                            if (it) warn = r to "layout" else onChange(settings.withProfile(r, prof.copy(shareLayout = false)))
-                        }
-                    }
+            listOf(
+                "XP" to com.kihra.maker.data.Rgss.XP,
+                "VX" to com.kihra.maker.data.Rgss.VX,
+                "VXACE" to com.kihra.maker.data.Rgss.VX_ACE,
+            ).forEach { (key, r) ->
+                val name = com.kihra.maker.data.ENGINE_FAMILIES.first { it.first == key }.second
+                OutlinedButton(onClick = { onOpenDefaults(r) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("$name: resolution, path cache, safe mode, font")
                 }
             }
             Text(
-                "Wallpaper is shared by every game of every RPG Maker version. RPG Maker 2000/2003 runs in its own engine app, so only FPS options reach it.",
+                "XP / VX / VX Ace also have cheats, quick save and load (they run through Ruby). " +
+                    "MV / MZ also have the NW.js layer and script patches (per game, in the loading dialog). " +
+                    "2000 / 2003 have EasyRPG's own options (language, audio, its input mapping) in the in-game menu.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            warn?.let { (r, kind) ->
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { warn = null },
-                    title = { Text("Before you share") },
-                    text = {
-                        Text(
-                            if (kind == "layout")
-                                "Every ${r.label} game will use the same buttons, positions, sizes and keys, and moving a button in one game moves it in all of them. " +
-                                    "Risk: a game that needs a key your layout doesn't have. Each game's own layout is kept and comes back if you switch this off."
-                            else
-                                "Display, controls and advanced settings (frame rate, fast forward speed, internal resolution, opacity, size) will be the same for every ${r.label} game. " +
-                                    "Risk: a setting that suits one game may be wrong for another (a low internal resolution, a frame cap). " +
-                                    "Your per-game choices are ignored until you switch this off, not deleted.",
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            val prof = settings.profile(r)
-                            onChange(settings.withProfile(r, if (kind == "layout") prof.copy(shareLayout = true) else prof.copy(shareSettings = true)))
-                            warn = null
-                        }) { Text("I understand, turn on") }
-                    },
-                    dismissButton = { TextButton(onClick = { warn = null }) { Text("Cancel") } },
-                )
-            }
+            Text(
+                "Wallpaper is shared by every game.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             Section("Theme")
             Card(

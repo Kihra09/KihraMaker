@@ -115,6 +115,7 @@ fun AppRoot(store: GameStore) {
     var gameForPicker by remember { mutableStateOf<Game?>(null) }
     var setupId by remember { mutableStateOf<String?>(null) }
     var defaultsFor by remember { mutableStateOf<com.kihra.maker.data.Rgss?>(null) }
+    var unifiedOpen by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -195,7 +196,7 @@ fun AppRoot(store: GameStore) {
                 if (games.any { it.id == result.game.id }) {
                     message = "That game is already in your library."
                 } else {
-                    update(games + result.game.copy(settings = settings.profile(result.game.rgss).defaults))
+                    update(games + result.game.copy(settings = settings.shared.engineOnlyFrom(settings.profile(result.game.rgss).defaults)))
                     message = "Added ${result.game.title}"
                 }
             }
@@ -459,9 +460,8 @@ fun AppRoot(store: GameStore) {
         val run: () -> Unit = {
             update(games.map { if (it.id == g.id) started else it })
             val wall = if (settings.wallpaperInGame) wallpaperFile?.absolutePath.orEmpty() else ""
-            val prof = settings.profile(g.rgss)
-            val toRun = if (prof.shareSettings) started.copy(settings = started.settings.sharedWith(prof.defaults)) else started
-            val err = EngineLauncher.launch(context, toRun, rtpPath, wall, safe, prof.shareLayout)
+            val toRun = if (settings.unifiedOn) started.copy(settings = started.settings.sharedWith(settings.shared)) else started
+            val err = EngineLauncher.launch(context, toRun, rtpPath, wall, safe, settings.unifiedLayout)
             if (err == null) SessionLog.markStart(context, started) else message = err
         }
         // Unpacked games live in the app's own storage; folders, zips and the RTP need file access.
@@ -626,6 +626,7 @@ fun AppRoot(store: GameStore) {
                                 },
                                 onExportAll = { exportEverything() },
                                 onOpenDefaults = { defaultsFor = it },
+                                onOpenUnified = { unifiedOpen = true },
                                 onRestoreAll = { restoreAllPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
                             )
                         }
@@ -682,18 +683,15 @@ fun AppRoot(store: GameStore) {
         }
 
         games.firstOrNull { it.id == setupId }?.let { g ->
-            val prof = settings.profile(g.rgss)
-            val shared = prof.shareSettings
+            val shared = settings.unifiedOn
             GameSetupDialog(
-                game = if (shared) g.copy(settings = g.settings.sharedWith(prof.defaults)) else g,
+                game = if (shared) g.copy(settings = g.settings.sharedWith(settings.shared)) else g,
                 sharedNote = shared,
                 onChange = { st ->
                     if (shared) {
-                        // Shared fields live in the defaults; the per-game ones stay on the game.
-                        changeSettings(settings.withProfile(g.rgss, prof.copy(defaults = st.copy(customRuby = "", gameFont = "", padMap = "", gestures = "", safeMode = false))))
-                        update(games.map {
-                            if (it.id == g.id) it.copy(settings = it.settings.copy(customRuby = st.customRuby, gameFont = st.gameFont, padMap = st.padMap, gestures = st.gestures, safeMode = st.safeMode, pathCache = st.pathCache)) else it
-                        })
+                        // Shared options live in the unified settings; engine-only ones stay on the game.
+                        changeSettings(settings.copy(unified = st.engineOnlyFrom(settings.shared)))
+                        update(games.map { if (it.id == g.id) it.copy(settings = it.settings.engineOnlyFrom(st)) else it })
                     } else {
                         update(games.map { if (it.id == g.id) it.copy(settings = st) else it })
                     }
@@ -718,10 +716,23 @@ fun AppRoot(store: GameStore) {
             )
         }
 
+        if (unifiedOpen) {
+            DefaultsDialog(
+                s = settings.shared,
+                title = "Shared settings (all RPG Maker engines)",
+                scope = "common",
+                note = "Controls, display, gestures, FPS and fast-forward. Used by every engine, so you set them once.",
+                onChange = { changeSettings(settings.copy(unified = it)) },
+                onDone = { unifiedOpen = false },
+            )
+        }
         defaultsFor?.let { r ->
+            val name = ENGINE_FAMILIES.firstOrNull { it.first == r.family }?.second ?: r.label
             DefaultsDialog(
                 s = settings.profile(r).defaults,
-                title = ENGINE_FAMILIES.firstOrNull { it.first == r.family }?.second ?: r.label,
+                title = "$name only",
+                scope = "engine",
+                note = "Options that exist only in this engine. They can't be shared with the others, and are the starting values for new $name games.",
                 onChange = { changeSettings(settings.withProfile(r, settings.profile(r).copy(defaults = it))) },
                 onDone = { defaultsFor = null },
             )

@@ -122,3 +122,10 @@ menu, achievement pop-up and play time). Its own options are in the in-game menu
 - Settings > "Settings for each RPG Maker version": XP, VX, VX Ace, MV/MZ and 2000/2003 each have their own defaults,
   "same settings for all games" and "one button layout for all games" switches. Old global values are the starting point.
 - Tap a game to play it; long-press opens its page with settings. First time still opens setup.
+
+## Update 31
+
+- **One set of settings for all engines** (Settings > "All RPG Maker engines"): controls, display, gestures, FPS, fast-forward, wallpaper and
+  one button layout are shared by XP, VX, VX Ace, MV/MZ and 2000/2003. Switches turn sharing off per setting group.
+- Engine-only options (resolution, path cache, safe mode, font, custom Ruby; NW.js layer; EasyRPG's own options) stay per engine.
+- Unit tests run in the quick compile check (`app/src/test`). Reference-game checklist: `docs/TEST-GAMES.md`.

@@ -52,8 +52,16 @@ fun GameSettingsEditor(
     game: Game? = null,
     actions: DetailActions? = null,
     backupCount: Int = 0,
+    /** "common": settings shared by every engine; "engine": options of one engine only; "all": everything (a game's page). */
+    scope: String = "all",
 ) {
-    val tabs = if (forGame) listOf("Display", "Controls", "Saves", "Advanced") else listOf("Display", "Controls", "Advanced")
+    val common = scope != "engine"
+    val eng = scope != "common"
+    val tabs = when {
+        scope == "engine" -> listOf("Advanced")
+        forGame -> listOf("Display", "Controls", "Saves", "Advanced")
+        else -> listOf("Display", "Controls", "Advanced")
+    }
     var tab by remember { mutableStateOf(0) }
     var padDialog by remember { mutableStateOf(false) }
     var gestureDialog by remember { mutableStateOf(false) }
@@ -70,20 +78,22 @@ fun GameSettingsEditor(
         ) {
             when (tabs[tab]) {
                 "Display" -> {
-                    Text("Scaling", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ScaleMode.values().forEach { mode ->
-                            FilterChip(selected = s.scaleMode == mode, onClick = { onChange(s.copy(scaleMode = mode)) }, label = { Text(mode.label) })
+                    if (common) {
+                        Text("Scaling", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ScaleMode.values().forEach { mode ->
+                                FilterChip(selected = s.scaleMode == mode, onClick = { onChange(s.copy(scaleMode = mode)) }, label = { Text(mode.label) })
+                            }
                         }
-                    }
-                    Text("Frame rate cap (a cap turns fast forward off)", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(0 to "Game default", 30 to "30 FPS", 60 to "60 FPS").forEach { (fps, label) ->
-                            FilterChip(selected = s.fpsCap == fps, onClick = { onChange(s.copy(fpsCap = fps)) }, label = { Text(label) })
+                        Text("Frame rate cap (a cap turns fast forward off)", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(0 to "Game default", 30 to "30 FPS", 60 to "60 FPS").forEach { (fps, label) ->
+                                FilterChip(selected = s.fpsCap == fps, onClick = { onChange(s.copy(fpsCap = fps)) }, label = { Text(label) })
+                            }
                         }
+                        SwitchRow("Smooth scaling (blurs pixels)", s.smoothScaling) { onChange(s.copy(smoothScaling = it)) }
+                        SwitchRow("Show FPS counter", s.showFps) { onChange(s.copy(showFps = it)) }
                     }
-                    SwitchRow("Smooth scaling (blurs pixels)", s.smoothScaling) { onChange(s.copy(smoothScaling = it)) }
-                    SwitchRow("Show FPS counter", s.showFps) { onChange(s.copy(showFps = it)) }
                     if (forGame) {
                         Text("Font inside the game", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -109,7 +119,7 @@ fun GameSettingsEditor(
                     )
                     SwitchRow("8-way movement (diagonals)", s.diagonalPad) { onChange(s.copy(diagonalPad = it)) }
                     SwitchRow("Vibrate when pressing buttons", s.haptics) { onChange(s.copy(haptics = it)) }
-                    if (forGame) {
+                    if (forGame || scope == "common") {
                         Text(
                             "Move, resize, re-key, add or delete buttons, and switch between the D-pad and the joystick in the game: Menu button > Edit layout.",
                             style = MaterialTheme.typography.bodySmall,
@@ -133,44 +143,48 @@ fun GameSettingsEditor(
                     }
                 }
                 else -> {
-                    Text("Fast forward speed (menu button switches between 1x and this)", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(1, 2, 4, 8, 16).forEach { x ->
-                            FilterChip(selected = s.ffSpeed == x, onClick = { onChange(s.copy(ffSpeed = x)) }, label = { Text("${x}x") })
+                    if (common) {
+                        Text("Fast forward speed (menu button switches between 1x and this)", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(1, 2, 4, 8, 16).forEach { x ->
+                                FilterChip(selected = s.ffSpeed == x, onClick = { onChange(s.copy(ffSpeed = x)) }, label = { Text("${x}x") })
+                            }
                         }
-                    }
-                    Text(
-                        "Speeds above 2x need frame skip on, and are limited by how fast your phone can run the game's logic.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    SwitchRow("Frame skip (smoother on slow phones)", s.frameSkip) { onChange(s.copy(frameSkip = it)) }
-                    SwitchRow("Index all files at start (slower start)", s.pathCache) { onChange(s.copy(pathCache = it)) }
-                    Text(
-                        "Leave off for fast starts. Turn on only if a game can't find files that differ in upper/lower case.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (forGame) {
-                        SwitchRow("Safe mode: no fixes, cheats or extras", s.safeMode) { onChange(s.copy(safeMode = it)) }
                         Text(
-                            "Starts the plain engine only. Turn it on if this game hangs on loading or crashes.",
+                            "Speeds above 2x need frame skip on, and are limited by how fast your phone can run the game's logic.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        SwitchRow("Frame skip (smoother on slow phones)", s.frameSkip) { onChange(s.copy(frameSkip = it)) }
+                    }
+                    if (eng) {
+                        SwitchRow("Index all files at start (slower start)", s.pathCache) { onChange(s.copy(pathCache = it)) }
+                        Text(
+                            "Leave off for fast starts. Turn on only if a game can't find files that differ in upper/lower case.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (forGame) {
+                            SwitchRow("Safe mode: no fixes, cheats or extras", s.safeMode) { onChange(s.copy(safeMode = it)) }
+                            Text(
+                                "Starts the plain engine only. Turn it on if this game hangs on loading or crashes.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text("Internal resolution", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.horizontalScroll(rememberScrollState()).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { x ->
+                                FilterChip(selected = s.renderScale == x, onClick = { onChange(s.copy(renderScale = x)) }, label = { Text("${x}x") })
+                            }
+                        }
+                        Text(
+                            "Below 1x is blurrier and saves a little graphics work. It does not make the game's logic faster, " +
+                                "so a game that is slow because of its scripts stays slow. Above 1x only draws a sharper copy.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Text("Internal resolution", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.horizontalScroll(rememberScrollState()).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { x ->
-                            FilterChip(selected = s.renderScale == x, onClick = { onChange(s.copy(renderScale = x)) }, label = { Text("${x}x") })
-                        }
-                    }
-                    Text(
-                        "Below 1x is blurrier and saves a little graphics work. It does not make the game's logic faster, " +
-                            "so a game that is slow because of its scripts stays slow. Above 1x only draws a sharper copy.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     if (forGame && game != null) {
                         var ruby by remember(game.id) { mutableStateOf(s.customRuby) }
                         Text(
@@ -296,7 +310,7 @@ fun GameSetupDialog(
                     maxLines = 1,
                 )
                 Text(
-                    if (sharedNote) "Shared settings are on: display, controls and advanced options are the same for every game (change this in Settings). Font, fixes, gestures and controller mapping stay per game. Long-press a game, then open its settings, to see this again."
+                    if (sharedNote) "Shared settings are on: controls, display, gestures and FPS are the same for every RPG Maker game (change them in Settings). Resolution, safe mode, path cache, font and fixes stay per game. Long-press a game, then open its settings, to see this again."
                     else "These settings are saved for this game only. Long-press the game in the library and open its settings to see this again.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -314,7 +328,7 @@ fun GameSetupDialog(
 
 /** Defaults for new games, opened from the main settings. */
 @Composable
-fun DefaultsDialog(s: GameSettings, onChange: (GameSettings) -> Unit, onDone: () -> Unit, title: String = "Default game settings") {
+fun DefaultsDialog(s: GameSettings, onChange: (GameSettings) -> Unit, onDone: () -> Unit, title: String = "Default game settings", scope: String = "common", note: String = "") {
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize()) {
@@ -324,13 +338,13 @@ fun DefaultsDialog(s: GameSettings, onChange: (GameSettings) -> Unit, onDone: ()
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
                 )
                 Text(
-                    "Used for $title games you add from now on, and for all of them when sharing is on. Existing games keep their own settings otherwise. Font and custom fixes are set per game.",
+                    note,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
                 Spacer(Modifier.height(8.dp))
-                Box(Modifier.weight(1f)) { GameSettingsEditor(s, onChange, forGame = false) }
+                Box(Modifier.weight(1f)) { GameSettingsEditor(s, onChange, forGame = false, scope = scope) }
                 Button(onClick = onDone, modifier = Modifier.fillMaxWidth().padding(16.dp)) { Text("Done") }
             }
         }

@@ -48,13 +48,18 @@ jobs:
           set -o pipefail
           mkdir -p build-logs
           gradle compileDebugKotlin compileDebugJavaWithJavac --no-daemon --console=plain --stacktrace 2>&1 | tee build-logs/compile.log
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest --no-daemon --console=plain 2>&1 | tee build-logs/tests.log
+
       - name: Summary
         if: always()
         run: |
           {
             echo "## Compile check"
             echo '```'
-            grep -E "^e: |error:|FAILED|BUILD (SUCCESSFUL|FAILED)" build-logs/compile.log | head -40 || true
+            grep -E "^e: |error:|FAILED|BUILD (SUCCESSFUL|FAILED)" build-logs/compile.log build-logs/tests.log | head -40 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

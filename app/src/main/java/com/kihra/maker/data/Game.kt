@@ -125,13 +125,22 @@ data class GameSettings(
 }
 
 /** Settings used when "share settings" is on: defaults, except what only makes sense for one game. */
-fun GameSettings.sharedWith(defaults: GameSettings): GameSettings = defaults.copy(
+fun GameSettings.sharedWith(unified: GameSettings): GameSettings = unified.copy(
+    // Engine-only options stay with the game (they mean something only for some engines).
     customRuby = customRuby,
     gameFont = gameFont,
-    padMap = padMap,
-    gestures = gestures,
     safeMode = safeMode,
     pathCache = pathCache,
+    renderScale = renderScale,
+)
+
+/** The options that only some engines have: kept per game and never taken from the shared settings. */
+fun GameSettings.engineOnlyFrom(other: GameSettings): GameSettings = copy(
+    customRuby = other.customRuby,
+    gameFont = other.gameFont,
+    safeMode = other.safeMode,
+    pathCache = other.pathCache,
+    renderScale = other.renderScale,
 )
 
 data class Game(

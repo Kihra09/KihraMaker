@@ -60,6 +60,7 @@ public class EasyGameActivity extends EasyRpgPlayerActivity {
         if (mBrokenLibraries) return;
 
         mHandler = new Handler(getMainLooper());
+        keepLandscape();
         mVibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
         mGameId = getIntent().getStringExtra(EngineLauncher.EXTRA_GAME_ID);
         if (mGameId == null) mGameId = "";
@@ -109,6 +110,27 @@ public class EasyGameActivity extends EasyRpgPlayerActivity {
             });
             mAch.start();
         }
+    }
+
+    /**
+     * SDL3 changes the screen orientation by itself when the game window is created (it follows the window
+     * size and its orientation hint), which put 2000/2003 games in portrait. The game screen is always
+     * landscape, so put it back whenever SDL changes it.
+     */
+    private final Runnable mOrientationGuard = new Runnable() {
+        @Override
+        public void run() {
+            if (isFinishing()) return;
+            if (getRequestedOrientation() != android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+                setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            }
+            mHandler.postDelayed(this, 300);
+        }
+    };
+
+    private void keepLandscape() {
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        mHandler.post(mOrientationGuard);
     }
 
     // ---- Wallpaper: the screen is shrunk to the game's aspect ratio with a picture behind it ----
@@ -273,6 +295,7 @@ public class EasyGameActivity extends EasyRpgPlayerActivity {
 
     @Override
     protected void onDestroy() {
+        if (mHandler != null) mHandler.removeCallbacks(mOrientationGuard);
         if (mAch != null) mAch.stop();
         flushPlayTime();
         SessionLog.gameEnded(getApplicationContext());
