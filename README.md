@@ -1,131 +1,96 @@
-# mkxp
+<div align="center">
 
-Discord community: https://discord.gg/A8xHE8P  
-Matrix space: https://matrix.to/#/#rpgmaker:mapleshrine.eu  
-Further links: https://mapleshrine.eu  
+# Kihra Maker
 
-mkxp is a project that seeks to provide a fully open source implementation of the Ruby Game Scripting System (RGSS) interface used in the popular game creation software "RPG Maker XP", "RPG Maker VX" and "RPG Maker VX Ace" (trademark by Enterbrain, Inc.), with focus on Linux. The goal is to be able to run games created with the above software natively without changing a single file.
+**One Android app for every RPG Maker game: XP, VX, VX Ace, MV, MZ, 2000 and 2003.**
 
-It is licensed under the GNU General Public License v2+.
+Play from a library, with the same controls, layout, menu and game assistant on every engine.
 
-## Prebuilt binaries
-[**Linux / Windows**](https://www.mapleshrine.eu/releases/)  
-[**OSX**](https://app.box.com/mkxpmacbuilds) by Ali  
+[![Build APK](https://github.com/Kihra09/KihraMaker/actions/workflows/android.yml/badge.svg)](https://github.com/Kihra09/KihraMaker/actions/workflows/android.yml)
+[![Latest release](https://img.shields.io/github/v/release/Kihra09/KihraMaker?label=download)](https://github.com/Kihra09/KihraMaker/releases/latest)
+![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3DDC84)
+![arm64](https://img.shields.io/badge/ABI-arm64--v8a-blue)
+![License](https://img.shields.io/badge/license-GPL-orange)
 
-## Should I use mkxp
-mkxp primarily targets technically versed users that are comfortable with Ruby / RGSS, and ideally know how to compile the project themselves. The reason for this is that for most games, due to Win32-API usage, mkxp is simply not a plug-and-play solution, but a building block with which a fully cross-platform version can be created in time.
+</div>
 
-## Bindings
-Bindings provide the glue code for an interpreted language environment to run game scripts in. Currently there are three bindings:
+## Download
 
-### MRI
-Website: https://www.ruby-lang.org/en/
+Get the newest APK from **[Releases](https://github.com/Kihra09/KihraMaker/releases/latest)** and install it.
+Every release is signed with the same key, so a new APK installs over the old one and keeps your library, saves and settings.
 
-Matz's Ruby Interpreter, also called CRuby, is the most widely deployed version of ruby. If you're interested in running games created with RPG Maker XP, this is the one you should go for. MRI 1.8 is what was used in RPG Maker XP, however, this binding is written against 2.0 (the latest version). For games utilizing only the default scripts provided by Enterbrain, this binding works quite well so far. Note that there are language and syntax differences between 1.8 and 2.0, so some user created scripts may not work correctly.
+## Supported engines
 
-For a list of differences, see:
-http://stackoverflow.com/questions/21574/what-is-the-difference-between-ruby-1-8-and-ruby-1-9
+| RPG Maker | Engine inside the app | Notes |
+|---|---|---|
+| XP, VX, VX Ace | [mkxp-z](https://github.com/mkxp-z/mkxp-z) (SDL2) via the Android port by [thehatkid](https://github.com/thehatkid/mkxp-z-android) | RTP support, Windows DLL calls skipped, cheats, quick save/load |
+| MV, MZ | WebView, game served from a private per-game address | NW.js/Node stand-in for plugins, text patch layer for broken scripts |
+| 2000, 2003 | [EasyRPG Player](https://easyrpg.org) (SDL3), built in | Needs the engine libraries release, see *Building* |
 
-This binding supports RGSS1, RGSS2 and RGSS3.
+## Features
 
-### mruby (Lightweight Ruby)
-Website: https://github.com/mruby/mruby
+**Library**
+- Add a game folder or a `.zip` (played straight from the zip when possible). Tap to play, long-press for the game page.
+- Game page: swipe the icon strip to switch games; cover, description and a screenshot gallery for each game.
+- List, grid and card views, themes, wallpaper, search, tags, status (playing / finished / backlog / dropped), favourites.
+- Add a game to the home screen as a shortcut that starts it directly.
+- "Find info online" (free RAWG key) fills description, genres and cover. "Check this game" lists problems before you play.
+- Tells you when a newer release is on GitHub.
 
-mruby is a new endeavor by Matz and others to create a more lightweight, spec-adhering, embeddable Ruby implementation. You can think of it as a Ruby version of Lua.
+**Playing**
+- Landscape on every game screen. One on-screen controls layout for all engines, with a layout editor
+  (move, resize, reshape, re-key, D-pad or joystick), physical controller support and remapping, swipe and tap gestures.
+- Menu button: screenshot, fast forward (also an on-screen button), cheats, quick save/load, keyboard, touch as mouse, layout, exit.
+- Achievements pop up top-left, in the app and inside games.
 
-Due to heavy differences between mruby and MRI as well as lacking modules, running RPG Maker games with this binding will most likely not work correctly. It is provided as experimental code. You can eg. write your own ruby scripts and run them.
+**One app, separate engines**
+- One set of settings for every engine (controls, display, gestures, wallpaper, layout). Options that only make sense for one
+  engine stay per engine: XP/VX/VX Ace resolution, safe mode, path cache, font, custom Ruby; MV/MZ patches; EasyRPG's own menu.
+- FPS cap, frame skip and smoothing always stay per game, so a shared setting can never slow another engine.
 
-Some extensions to the standard classes/modules are provided, taking the RPG Maker XP helpfile as a quasi "reference". These include Marshal, File, FileTest and Time.
+**Robust by design**
+- File names with different capitals (`Iconset` vs `IconSet.png`) are found automatically; missing pictures become blank and
+  missing sounds silent, and are written to the game log instead of crashing.
+- Games that never draw a frame fall back to safe mode; every game gets a log with a game profile (engine, RTP, plugins, DLLs).
+- Saves are backed up automatically (last 5), with export/import, for all engines.
 
-This binding only supports RGSS1.
+**Game assistant** (swipe right in the library)
+- Play-time charts, daily and weekly goals, streaks with forgiven days, achievements, per-game stats, share as a picture.
 
-**Important:** If you decide to use [mattn's oniguruma regexp gem](https://github.com/mattn/mruby-onig-regexp), don't forget to add `-lonig` to the linker flags to avoid ugly symbol overlaps with libc.
+## Building (no PC needed)
 
-### null
-This binding only exists for testing purposes and does nothing (the engine quits immediately). It can be used to eg. run a minimal RGSS game loop directly in C++.
+1. Push to GitHub. **Actions > Build APK** builds and signs the app (first build 20-40 min, later ones use a cache).
+2. A commit titled `update N` also publishes a **GitHub release** "Update N" with the APK attached.
+3. For 2000/2003: run **Actions > Build EasyRPG engine** once (40-70 min). It publishes the `easyrpg-libs` release and then rebuilds the app with EasyRPG inside.
+   Without it the app still builds, but 2000/2003 games can't start.
+4. `quick-check.yml` compiles the code and runs unit tests (about 5 min) on every push.
 
-## Dependencies / Building
+## Project layout
 
-* Boost.Unordered (headers only)
-* Boost.Program_options
-* libsigc++ 2.0
-* PhysFS (latest hg)
-* OpenAL
-* SDL2*
-* SDL2_image
-* SDL2_ttf
-* [my SDL_sound fork](https://github.com/Ancurio/SDL_sound)
-* vorbisfile
-* pixman
-* zlib (only ruby bindings)
-* OpenGL header (alternatively GLES2 with `DEFINES+=GLES2_HEADER`)
-* libiconv (on Windows, optional with INI_ENCODING)
-* libguess (optional with INI_ENCODING)
+| Path | What |
+|---|---|
+| `app/src/main/java/com/kihra/maker` | Launcher UI and data (Kotlin) |
+| `app/src/main/java/com/kihra/maker/engine` | Game hosts: mkxp-z, WebView (MV/MZ), shared controls, menu |
+| `app/src/easy/java` | EasyRPG host (only compiled when the engine libraries are present) |
+| `app/src/main/java/kihra/sdl2` | SDL2 Java layer, renamed so it can live next to SDL3 |
+| `scripts/build-engine.sh` | Builds the native mkxp-z engine |
+| `docs/TEST-GAMES.md` | Checklist to run after every engine change |
+| `docs/CHANGELOG.md` | Notes for every update |
 
-(* For the F1 menu to work correctly under Linux/X11, you need latest hg + [this patch](https://bugzilla.libsdl.org/show_bug.cgi?id=2745))
+## Data
 
-mkxp employs Qt's qmake build system, so you'll need to install that beforehand. Alternatively, you can build with cmake (FIXME: add cmake instructions).
+Everything is stored under `Android/data/kihra.kihramaker.app/files/` (library, backups, screenshots, play time, logs).
+Games added as a folder keep their saves in that folder; EasyRPG games use `kihra_saves/`.
 
-qmake will use pkg-config to locate the respective include/library paths. If you installed any dependencies into non-standard prefixes, make sure to adjust your `PKG_CONFIG_PATH` variable accordingly.
+## Notes
 
-The exception is boost, which is weird in that it still hasn't managed to pull off pkg-config support (seriously?). *If you installed boost in a non-standard prefix*, you will need to pass its include path via `BOOST_I` and library path via `BOOST_L`, either as direct arguments to qmake (`qmake BOOST_I="/usr/include" ...`) or via environment variables. You can specify a library suffix (eg. "-mt") via `BOOST_LIB_SUFFIX` if needed.
+- arm64-v8a only (almost every phone since 2017).
+- Folders and zips on shared storage need "All files access"; without it, zips are unpacked instead.
+- MV/MZ patch files: `assets/web_patches.json` (built in) and `kihra_patches.json` inside a game folder,
+  entries `{"id":"x","files":["rpg_core.js"],"find":"old","replace":"new"}`.
 
-Midi support is enabled by default and requires fluidsynth to be present at runtime (not needed for building); if mkxp can't find it at runtime, midi playback is disabled. It looks for `libfluidsynth.so.1` on Linux, `libfluidsynth.dylib.1` on OSX and `fluidsynth.dll` on Windows, so make sure to have one of these in your link path. If you still need fluidsynth to be hard linked at buildtime, use `CONFIG+=SHARED_FLUID`. When building fluidsynth yourself, you can disable almost all options (audio drivers etc.) as they are not used. Note that upstream fluidsynth has support for sharing soundfont data between synthesizers (mkxp uses multiple synths), so if your memory usage is very high, you might want to try compiling fluidsynth from git master.
+## Credits and license
 
-By default, mkxp switches into the directory where its binary is contained and then starts reading the configuration and resolving relative paths. In case this is undesired (eg. when the binary is to be installed to a system global, read-only location), it can be turned off by adding `DEFINES+=WORKDIR_CURRENT` to qmake's arguments.
-
-To auto detect the encoding of the game title in `Game.ini` and auto convert it to UTF-8, build with `CONFIG+=INI_ENCODING`. Requires iconv implementation and libguess. If the encoding is wrongly detected, you can set the "titleLanguage" hint in mkxp.conf.
-
-**MRI-Binding**: pkg-config will look for `ruby-2.1.pc`, but you can override the version with `MRIVERSION=2.2` ('2.2' being an example). This is the default binding, so no arguments to qmake needed (`BINDING=MRI` to be explicit).
-
-**MRuby-Binding**: place the "mruby" folder into the project folder and build it first. Add `BINDING=MRUBY` to qmake's arguments.
-
-**Null-Binding**: Add `BINDING=NULL` to qmake's arguments.
-
-### Supported image/audio formats
-These depend on the SDL auxiliary libraries. For maximum RGSS compliance, build SDL2_image with png/jpg support, and SDL_sound with oggvorbis/wav/mp3 support.
-
-To run mkxp, you should have a graphics card capable of at least **OpenGL (ES) 2.0** with an up-to-date driver installed.
-
-## Dependency kit
-
-To facilitate hacking, I have assembled a package containing all dependencies to compile mkxp on a bare-bones Ubuntu 12.04 64bit installation. Compatibility with other distributions has not been tested. You can download it [here](https://mapleshrine.eu/depkits/linux64.tar.xz). Read the "README" for instructions.
-
-## Configuration
-
-mkxp reads configuration data from the file "mkxp.conf". The format is ini-style. Do *not* use quotes around file paths (spaces won't break). Lines starting with '#' are comments. See 'mkxp.conf.sample' for a list of accepted entries.
-
-All option entries can alternatively be specified as command line options. Any options that are not arrays (eg. RTP paths) specified as command line options will override entries in mkxp.conf. Note that you will have to wrap values containing spaces in quotes (unlike in mkxp.conf).
-
-The syntax is: `--<option>=<value>`
-
-Example: `./mkxp --gameFolder="my game" --vsync=true --fixedFramerate=60`
-
-## Midi music
-
-mkxp doesn't come with a soundfont by default, so you will have to supply it yourself (set its path in the config). Playback has been tested and should work reasonably well with all RTP assets.
-
-You can use this public domain soundfont: [GMGSx.sf2](https://mapleshrine.eu/unsorted/GMGSx.sf2)
-
-## Fonts
-
-In the RMXP version of RGSS, fonts are loaded directly from system specific search paths (meaning they must be installed to be available to games). Because this whole thing is a giant platform-dependent headache, I decided to implement the behavior Enterbrain thankfully added in VX Ace: loading fonts will automatically search a folder called "Fonts", which obeys the default searchpath behavior (ie. it can be located directly in the game folder, or an RTP).
-
-If a requested font is not found, no error is generated. Instead, a built-in font is used (currently "Liberation Sans").
-
-## What doesn't work (yet)
-
-* Movie playback
-* wma audio files
-* The Win32API ruby class (for obvious reasons)
-* Creating Bitmaps with sizes greater than the OpenGL texture size limit (around 8192 on modern cards)*
-
-\* There is an exception to this, called *mega surface*. When a Bitmap bigger than the texture limit is created from a file, it is not stored in VRAM, but regular RAM. Its sole purpose is to be used as a tileset bitmap. Any other operation to it (besides blitting to a regular Bitmap) will result in an error.
-
-## Nonstandard RGSS extensions
-
-To alleviate possible porting of heavily Win32API reliant scripts, I have added certain functionality that you won't find in the RGSS spec. Currently this amounts to the following:
-
-* The `Input.press?` family of functions accepts three additional button constants: `::MOUSELEFT`, `::MOUSEMIDDLE` and `::MOUSERIGHT` for the respective mouse buttons.
-* The `Input` module has two additional functions, `#mouse_x` and `#mouse_y` to query the mouse pointer position relative to the game screen.
-* The `Graphics` module has two additional properties: `fullscreen` represents the current fullscreen mode (`true` = fullscreen, `false` = windowed), `show_cursor` hides the system cursor inside the game window when `false`.
+mkxp-z and its Android port (GPL v2 or later), EasyRPG Player and liblcf (GPL v3 or later), SDL. Fonts: Fira Sans and M PLUS 1 Code (SIL OFL).
+KihraMaker is free software under the GPL, see `COPYING`. RPG Maker is a trademark of its owners; this project is not affiliated with them.
+Bring your own games; none are included.

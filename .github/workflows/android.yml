@@ -1,0 +1,161 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+# A new push cancels the older run of the same branch instead of wasting 30+ minutes.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write   # to publish the release with the APK
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Fetch the RPG Maker 2000/2003 engine libraries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p app/easylibs
+          if gh release download easyrpg-libs --repo "$GITHUB_REPOSITORY" --pattern easyrpg-libs.zip --dir /tmp 2>/dev/null; then
+            unzip -oq /tmp/easyrpg-libs.zip -d app/easylibs
+            echo "EasyRPG libraries unpacked:"; ls app/easylibs app/easylibs/jniLibs/arm64-v8a
+          else
+            echo "No EasyRPG libraries yet (run the Build EasyRPG engine workflow): the app is built without 2000/2003 support."
+          fi
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y build-essential cmake xxd autoconf automake libtool libtool-bin \
+            pkg-config ruby-full bison wget git
+
+      - name: Install Android NDK 23.2.8568313
+        id: ndk
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "ndk;23.2.8568313"
+          test -f "$ANDROID_HOME/ndk/23.2.8568313/source.properties"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/23.2.8568313" >> "$GITHUB_ENV"
+
+      # Building Ruby, OpenAL, OpenSSL... takes a while. Progress is cached after every run, even a
+      # failed one, so a retry continues where the last run stopped.
+      - name: Restore engine build cache
+        id: cache-restore
+        uses: actions/cache/restore@v5
+        with:
+          path: app/jni
+          key: engine-${{ hashFiles('scripts/build-engine.sh', 'native/Application.mk') }}-${{ github.run_id }}
+          restore-keys: |
+            engine-${{ hashFiles('scripts/build-engine.sh', 'native/Application.mk') }}-
+
+      - name: Build engine dependencies
+        id: engine
+        run: ./scripts/build-engine.sh
+
+      - name: Save engine build cache
+        id: cache-save
+        continue-on-error: true
+        if: always() && hashFiles('app/jni/.fetched') != ''
+        uses: actions/cache/save@v5
+        with:
+          path: app/jni
+          key: engine-${{ hashFiles('scripts/build-engine.sh', 'native/Application.mk') }}-${{ github.run_id }}
+
+      - name: Set up Gradle 8.7
+        id: gradle-setup
+        run: |
+          set -e
+          mkdir -p build-logs
+          for i in 1 2 3; do
+            wget -q https://services.gradle.org/distributions/gradle-8.7-bin.zip -O /tmp/gradle.zip && break
+            echo "download failed, retry $i"; sleep 5
+          done
+          unzip -q /tmp/gradle.zip -d "$HOME/gradle-dist"
+          echo "$HOME/gradle-dist/gradle-8.7/bin" >> "$GITHUB_PATH"
+          "$HOME/gradle-dist/gradle-8.7/bin/gradle" --version | tee build-logs/gradle-version.txt
+
+      - name: Build APK
+        id: apk
+        run: |
+          set -o pipefail
+          mkdir -p build-logs
+          gradle assembleRelease --no-daemon --stacktrace --console=plain 2>&1 | tee build-logs/gradle.log
+
+      - name: Check the APK contains the engine
+        id: check
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          echo "APK: $APK"
+          unzip -l "$APK" | grep -E "lib/arm64-v8a/lib(mkxp-z|SDL2|ruby|openal)\.so"
+          unzip -l "$APK" | grep -q "lib/arm64-v8a/libmkxp-z.so" || { echo "::error::libmkxp-z.so missing from the APK"; exit 1; }
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: KihraMaker-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      # A commit titled "update N" publishes a GitHub release "Update N" with the APK attached.
+      # A manual run publishes "Build <run number>".
+      - name: Publish the GitHub release
+        if: success() && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'update '))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          RUN_NO: ${{ github.run_number }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -e
+          TITLE=$(printf '%s' "$COMMIT_MSG" | head -1)
+          N=$(printf '%s' "$TITLE" | grep -oE '^update [0-9]+' | grep -oE '[0-9]+' || true)
+          if [ "$EVENT" = "push" ] && [ -n "$N" ]; then TAG="update-$N"; NAME="Update $N"; else TAG="build-$RUN_NO"; NAME="Build $RUN_NO"; fi
+          SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          APK="KihraMaker-$TAG.apk"
+          cp "$SRC" "$APK"
+          NOTES="Install over the old app: your library, saves and settings stay.
+          Build $RUN_NO, commit ${GITHUB_SHA::7}.
+          What is new: see the README section for this update."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "$NAME" --notes "$NOTES" --target "$GITHUB_SHA"
+          fi
+
+      # Always keep the logs, with the result of every step, so the real error can be read.
+      - name: Write step summary
+        if: always()
+        run: |
+          mkdir -p build-logs
+          {
+            echo "install NDK:        ${{ steps.ndk.outcome }}"
+            echo "restore cache:      ${{ steps.cache-restore.outcome }}"
+            echo "build engine:       ${{ steps.engine.outcome }}"
+            echo "save cache:         ${{ steps.cache-save.outcome }}"
+            echo "setup gradle:       ${{ steps.gradle-setup.outcome }}"
+            echo "build APK (gradle): ${{ steps.apk.outcome }}"
+            echo "check APK:          ${{ steps.check.outcome }}"
+          } | tee build-logs/steps-summary.txt
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: build-logs
+          path: |
+            build-logs/
+            app/build/outputs/logs/
+            app/.cxx/**/*.txt
+          if-no-files-found: ignore

@@ -1,0 +1,177 @@
+name: Build EasyRPG engine (RPG Maker 2000/2003)
+
+# Manual only. Builds a companion engine app ("KihraMaker 2000/2003 Engine", package kihra.easyrpg)
+# that is also merged into KihraMaker itself: the libraries are published as the release "easyrpg-libs",
+# and the app build (android.yml) unpacks them into the app. Takes 40-70 minutes, needed only once
+# (and again when this file changes). When it is done it starts the app build by itself.
+# Also starts by itself whenever this file is pushed (build id below), so no button is needed.
+# Build id: 28
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-easyrpg.yml'
+
+permissions:
+  contents: write   # publishes the "easyrpg-libs" release
+  actions: write    # starts the app build afterwards
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install build tools
+        shell: bash
+        run: |
+          set -eo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends --no-install-suggests \
+            ca-certificates build-essential cmake ninja-build git autoconf autoconf-archive automake autotools-dev \
+            libtool sed gawk patch perl pkg-config curl unzip wget zip xz-utils gettext texinfo python3 python3-pip
+          sudo pip3 install --upgrade meson
+          meson --version
+      - name: Get sources
+        run: |
+          set -e
+          mkdir -p $HOME/ep && cd $HOME/ep
+          git clone --depth 1 https://github.com/EasyRPG/buildscripts.git bs
+          # The libraries from buildscripts are SDL3, so the Player must be the current (SDL3) version, not tag 0.8.1.1.
+          git clone --depth 1 https://github.com/EasyRPG/Player.git bs/android/Player
+      - name: Build libraries (arm64 only)
+        shell: bash
+        run: |
+          set -eo pipefail
+          cd $HOME/ep/bs/android
+          # Only arm64-v8a: drop the other three toolchain builds.
+          sed -i -E '/^build "(ARMeabi-v7a|x86|x86_64)"/d' 2_build_toolchain.sh
+          export BUILD_LIBLCF=1
+          ./1_download_library.sh > $HOME/toolchain-download.log 2>&1 || { tail -n 80 $HOME/toolchain-download.log; exit 1; }
+          ./2_build_toolchain.sh > $HOME/toolchain-build.log 2>&1 || { tail -n 120 $HOME/toolchain-build.log; exit 1; }
+          ./3_cleanup.sh || true
+          echo "--- installed libs ---"
+          ls arm64-v8a-toolchain/lib | head -80
+          ls arm64-v8a-toolchain/lib/cmake 2>/dev/null || true
+          if ! find arm64-v8a-toolchain -iname 'liblcf*config*.cmake' | grep -q .; then
+            echo "NOTE: liblcf was not installed by the toolchain; the Player will build it itself."
+            echo "-DPLAYER_BUILD_LIBLCF=ON" > $HOME/extra-cmake.txt
+          else
+            : > $HOME/extra-cmake.txt
+          fi
+          if ! find arm64-v8a-toolchain -iname '*inih*' | grep -q .; then echo "WARNING: inih missing"; fi
+      - name: Patch Player into a companion app
+        run: |
+          set -e
+          cd $HOME/ep/bs/android/Player/builds/android
+          # 1. Own application id, so it installs next to the official EasyRPG app.
+          sed -i 's/applicationId "org.easyrpg.player"/applicationId "kihra.easyrpg"/' app/build.gradle
+          # 2. Asset pack -> plain assets (an APK build has no asset packs).
+          sed -i '/assetPacks = \[":assets"\]/d' app/build.gradle
+          sed -i "/include ':assets'/d" settings.gradle
+          # 3. The player screen must be startable by KihraMaker; allow reading game folders.
+          python3 - <<'PY'
+          import re
+          p='app/src/main/AndroidManifest.xml'
+          s=open(p,encoding='utf8').read()
+          s=re.sub(r'(<activity\s+android:name="\.player\.EasyRpgPlayerActivity")',
+                   r'\1\n            android:exported="true"', s, count=1)
+          if 'MANAGE_EXTERNAL_STORAGE' not in s:
+              s=s.replace('<application','<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>\n    <application',1)
+          open(p,'w',encoding='utf8').write(s)
+          PY
+          grep -n 'exported\|MANAGE_EXTERNAL' app/src/main/AndroidManifest.xml
+          # 4. Play time: write "start<TAB>end" (ms) to <game>/kihra_play.txt whenever the player pauses.
+          python3 - <<'PY'
+          p='app/src/main/java/org/easyrpg/player/player/EasyRpgPlayerActivity.java'
+          s=open(p,encoding='utf8').read()
+          add = """
+              private long kihraStart = 0;
+              @Override protected void onResume() { super.onResume(); kihraStart = System.currentTimeMillis(); }
+              @Override protected void onPause() {
+                  super.onPause();
+                  try {
+                      String pp = getIntent().getStringExtra("project_path");
+                      if (pp != null && kihraStart > 0) {
+                          java.io.FileWriter w = new java.io.FileWriter(new File(pp, "kihra_play.txt"), true);
+                          w.write(kihraStart + "\\t" + System.currentTimeMillis() + "\\n");
+                          w.close();
+                      }
+                  } catch (Exception e) { }
+                  kihraStart = 0;
+              }
+          """
+          i=s.rstrip().rfind('}')
+          s=s[:i]+add+"}\n"
+          open(p,'w',encoding='utf8').write(s)
+          PY
+          tail -n 20 app/src/main/java/org/easyrpg/player/player/EasyRpgPlayerActivity.java
+          echo "ABI_FILTERS_DEBUG=arm64-v8a" >> gradle.properties
+          sed -i 's/^ABI_FILTERS_RELEASE=.*/ABI_FILTERS_RELEASE=arm64-v8a/' gradle.properties
+      - name: Build APK
+        shell: bash
+        run: |
+          set -eo pipefail
+          cd $HOME/ep/bs/android/Player/builds/android
+          chmod +x gradlew
+          EXTRA=()
+          if [ -s $HOME/extra-cmake.txt ]; then EXTRA=("-PcmakeOptions=$(cat $HOME/extra-cmake.txt)"); fi
+          ./gradlew --no-daemon -PtoolchainDirs="$HOME/ep/bs/android" "${EXTRA[@]}" assembleDebug 2>&1 | tee $HOME/easyrpg-gradle.log | tail -n 60
+          mkdir -p $HOME/out
+          cp app/build/outputs/apk/debug/*.apk $HOME/out/KihraMaker-2000-2003-Engine.apk
+      - name: Package libraries for KihraMaker
+        shell: bash
+        run: |
+          set -eo pipefail
+          cd $HOME/ep/bs/android/Player/builds/android
+          rm -rf $HOME/pkg $HOME/apkx
+          mkdir -p $HOME/pkg/jniLibs/arm64-v8a $HOME/pkg/assets $HOME/apkx
+          unzip -q -o $HOME/out/KihraMaker-2000-2003-Engine.apk 'lib/arm64-v8a/*' -d $HOME/apkx
+          unzip -q -o $HOME/out/KihraMaker-2000-2003-Engine.apk 'assets/*' -d $HOME/apkx || true
+          cp $HOME/apkx/lib/arm64-v8a/*.so $HOME/pkg/jniLibs/arm64-v8a/
+          if [ -d $HOME/apkx/assets ]; then cp -r $HOME/apkx/assets/. $HOME/pkg/assets/; fi
+          AAR="$(find . -name 'SDL3*.aar' | head -n 1)"
+          test -n "$AAR" || { echo "SDL3 aar not found"; exit 1; }
+          cp "$AAR" $HOME/pkg/SDL3.aar
+          cd $HOME/pkg/jniLibs/arm64-v8a
+          # The app's own engine ships another libc++_shared.so (older NDK): give this one a different name.
+          if [ -f libc++_shared.so ]; then
+            sudo apt-get install -y -qq patchelf
+            mv libc++_shared.so libkihra_cxx28.so
+            for f in *.so; do patchelf --replace-needed libc++_shared.so libkihra_cxx28.so "$f" 2>/dev/null || true; done
+          fi
+          STRIP="$(ls $ANDROID_HOME/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip 2>/dev/null | tail -n 1 || true)"
+          if [ -n "$STRIP" ]; then for f in *.so; do "$STRIP" --strip-unneeded "$f" || true; done; fi
+          ls -la
+          (cd $HOME/pkg && zip -qr $HOME/out/easyrpg-libs.zip .)
+          ls -la $HOME/out
+      - name: Publish libraries as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -eo pipefail
+          gh release delete easyrpg-libs --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create easyrpg-libs $HOME/out/easyrpg-libs.zip --repo "$GITHUB_REPOSITORY" \
+            --title "EasyRPG engine libraries" --notes "Built by the Build EasyRPG engine workflow. Used by the app build." \
+            --target "$GITHUB_SHA"
+          gh workflow run android.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.ref_name }}" || true
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: easyrpg-engine
+          path: ~/out/KihraMaker-2000-2003-Engine.apk
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: easyrpg-build-log
+          path: |
+            ~/easyrpg-gradle.log
+            ~/toolchain-download.log
+            ~/toolchain-build.log
+          if-no-files-found: ignore

@@ -1,18 +1,10 @@
-*.o
-*.pro.*
-*.bak
-*.vert.xxd
-*.frag.xxd
-*.ttf.xxd
-
-Makefile
-
-mkxp
-xxd+
-
-/build
-
-# Codeblocks
-mkxp.layout
-mkxp.cbp
-
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+*.apk
+.DS_Store
+# created by scripts/build-engine.sh
+app/jni/
+build-logs/
